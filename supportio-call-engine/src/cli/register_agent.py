@@ -21,10 +21,6 @@ leaves whatever business the agent already has untouched.
 import argparse
 import asyncio
 
-from src.application.use_cases.register_agent import (
-    RegisterAgentCommand,
-    RegisterAgentUseCase,
-)
 from src.domain.value_objects.business import (
     BusinessSlug,
     InvalidBusinessSlugError,
@@ -36,6 +32,10 @@ from src.infrastructure.db.repositories import (
 )
 from src.infrastructure.db.session import async_session_factory, engine
 
+from src.application.use_cases.register_agent import (
+    RegisterAgentCommand,
+    RegisterAgentUseCase,
+)
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)

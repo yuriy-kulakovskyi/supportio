@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.application.ports.embedding_provider import EmbeddingProvider
 from src.application.services.call_routing_service import CallRoutingService
 from src.application.services.embedding_service import EmbeddingService
 from src.application.tools.registry import ToolRegistry
@@ -107,6 +108,9 @@ def get_call_routing_service(
     return CallRoutingService(phone_numbers, agents)
 
 
+EmbeddingProviderDep = Annotated[
+    EmbeddingProvider, Depends(get_embedding_provider)
+]
 EmbeddingServiceDep = Annotated[EmbeddingService, Depends(get_embedding_service)]
 LLMProviderDep = Annotated[GroqLLMProvider, Depends(get_llm_provider)]
 CallRoutingServiceDep = Annotated[

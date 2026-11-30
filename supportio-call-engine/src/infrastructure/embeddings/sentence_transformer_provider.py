@@ -46,6 +46,10 @@ class SentenceTransformerEmbeddingProvider(EmbeddingProvider):
     def dimensions(self) -> int:
         return self._settings.embedding_dim
 
+    @property
+    def is_ready(self) -> bool:
+        return self._model is not None
+
     async def warmup(self) -> None:
         """Load the weights up front so the first caller does not wait."""
         await asyncio.to_thread(self._load)

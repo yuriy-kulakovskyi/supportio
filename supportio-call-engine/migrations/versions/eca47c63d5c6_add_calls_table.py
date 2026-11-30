@@ -11,6 +11,8 @@ from alembic import op
 import sqlalchemy as sa
 import pgvector.sqlalchemy
 
+from config import settings
+
 
 # revision identifiers, used by Alembic.
 revision: str = 'eca47c63d5c6'
@@ -28,7 +30,9 @@ def upgrade() -> None:
     sa.Column('caller_number', sa.String(length=32), nullable=True),
     sa.Column('transcript', sa.Text(), nullable=False),
     sa.Column('summary', sa.Text(), nullable=True),
-    sa.Column('embedding', pgvector.sqlalchemy.vector.VECTOR(dim=768), nullable=True),
+    # Width comes from settings, never a literal: a hardcoded dimension
+    # silently diverges from the embedding model in use.
+    sa.Column('embedding', pgvector.sqlalchemy.Vector(settings.embedding_dim), nullable=True),
     sa.Column('embedding_model', sa.String(length=128), nullable=True),
     sa.Column('started_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('ended_at', sa.DateTime(timezone=True), nullable=True),

@@ -19,6 +19,11 @@ class EmbeddingProvider(ABC):
     @abstractmethod
     def dimensions(self) -> int: ...
 
+    @property
+    @abstractmethod
+    def is_ready(self) -> bool:
+        """True once the provider can embed without a slow first load."""
+
     @abstractmethod
     async def embed_query(self, text: str) -> Embedding:
         """Embed a caller's question for retrieval."""

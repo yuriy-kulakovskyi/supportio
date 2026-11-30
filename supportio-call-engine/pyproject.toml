@@ -12,3 +12,19 @@ dependencies = [
     "sentence-transformers>=6.3.0",
     "sqlalchemy[asyncio]>=2.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "testcontainers[postgres]>=4.15.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["src/tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: needs Docker; runs against a real Postgres with pgvector",
+]
