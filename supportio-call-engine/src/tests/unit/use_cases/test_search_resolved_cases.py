@@ -1,6 +1,5 @@
 import uuid
 
-from src.application.services.embedding_service import EmbeddingService
 from src.application.use_cases.search_resolved_cases import (
     DEFAULT_MIN_SIMILARITY,
     SearchResolvedCasesQuery,
@@ -8,11 +7,9 @@ from src.application.use_cases.search_resolved_cases import (
 )
 from src.domain.entities.bottleneck import Bottleneck
 from src.domain.value_objects.business import BusinessSlug
-from src.tests.fakes import (
-    FakeBottleneckRepository,
-    FakeEmbeddingProvider,
-    embedding_at,
-)
+from src.tests.fakes import FakeBottleneckRepository, embedding_at
+from src.tests.fakes.clock import NOW
+from src.tests.fakes.services import resolved_case_service
 
 ACME = BusinessSlug("acme")
 GLOBEX = BusinessSlug("globex")
@@ -25,6 +22,7 @@ def case(
     similarity: float = 0.95,
 ) -> Bottleneck:
     return Bottleneck(
+        created_at=NOW,
         agent_id=agent_id,
         business_id=business_id,
         problem=problem,
@@ -37,7 +35,7 @@ async def search(
     cases: list[Bottleneck], agent_id: uuid.UUID, business_id: BusinessSlug | None
 ) -> list[str]:
     use_case = SearchResolvedCasesUseCase(
-        FakeBottleneckRepository(cases), EmbeddingService(FakeEmbeddingProvider())
+        resolved_case_service(FakeBottleneckRepository(cases))
     )
     matches = await use_case.execute(
         SearchResolvedCasesQuery(

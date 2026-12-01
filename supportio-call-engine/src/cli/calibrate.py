@@ -9,22 +9,25 @@ separate them.
         --number +380671234567 --on on_topic.txt --off off_topic.txt
 
 One question per line. Update DEFAULT_MIN_SIMILARITY in
-src/application/use_cases/search_knowledge.py with what this suggests.
+src/application/services/knowledge_service.py with what this suggests.
 """
 
 import argparse
 import asyncio
+import contextlib
 from pathlib import Path
 
-from src.application.services.call_routing_service import CallRoutingService
-from src.domain.value_objects.phone import E164Number, InvalidPhoneNumberError
-from src.infrastructure.db.repositories import (
-    SqlAlchemyAgentRepository,
-    SqlAlchemyKnowledgeRepository,
-    SqlAlchemyPhoneNumberRepository,
+from src.application.use_cases.calibrate_knowledge_floor import (
+    CalibrateKnowledgeFloorQuery,
 )
+from src.domain.errors.routing import CallRoutingError
+from src.domain.value_objects.phone import E164Number, InvalidPhoneNumberError
+from src.infrastructure.configs import configure_logging
 from src.infrastructure.db.session import async_session_factory, engine
-from src.infrastructure.dependencies import get_embedding_provider
+from src.infrastructure.dependencies import (
+    build_calibrate_knowledge_floor,
+    get_embedding_provider,
+)
 
 
 def read_questions(path: Path) -> list[str]:
@@ -50,6 +53,7 @@ def parse_args() -> argparse.Namespace:
 
 
 async def main() -> None:
+    configure_logging()
     args = parse_args()
 
     try:
@@ -66,23 +70,18 @@ async def main() -> None:
 
     try:
         async with async_session_factory() as session:
-            agent_id = await CallRoutingService(
-                SqlAlchemyPhoneNumberRepository(session),
-                SqlAlchemyAgentRepository(session),
-            ).resolve_agent_id(number)
-            if agent_id is None:
-                raise SystemExit(f"error: {number} is not routed to an agent.")
-
-            repository = SqlAlchemyKnowledgeRepository(session)
-
-            async def top_score(question: str) -> float:
-                embedding = await provider.embed_query(question)
-                matches = await repository.search(agent_id, embedding, limit=1)
-                return matches[0].similarity if matches else 0.0
+            try:
+                scores = await build_calibrate_knowledge_floor(session).execute(
+                    CalibrateKnowledgeFloorQuery(
+                        number=number, on_topic=on_topic, off_topic=off_topic
+                    )
+                )
+            except CallRoutingError as exc:
+                raise SystemExit(f"error: {exc}") from None
 
             scored = {
-                "SHOULD ANSWER": [(q, await top_score(q)) for q in on_topic],
-                "SHOULD NOT": [(q, await top_score(q)) for q in off_topic],
+                "SHOULD ANSWER": scores.on_topic,
+                "SHOULD NOT": scores.off_topic,
             }
     finally:
         await engine.dispose()
@@ -111,8 +110,6 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
+    # Ctrl-C is how you hang up; it is not a crash.
+    with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
-    except KeyboardInterrupt:
-        # Ctrl-C is how you hang up; it is not a crash.
-        pass

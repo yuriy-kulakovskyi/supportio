@@ -5,7 +5,7 @@ class LLMProvider(ABC):
     """Port for whatever turns a prompt into text.
 
     Extraction needs judgement, not retrieval, so it needs a language model.
-    The port exists so the use case that calls one never imports a vendor
+    The port exists so the service that calls one never imports a vendor
     SDK -- the same reason `EmbeddingProvider` exists.
     """
 

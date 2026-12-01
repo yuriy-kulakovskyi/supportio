@@ -1,14 +1,14 @@
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.call import Call, CallMatch
-from src.domain.repositories.call_repository import CallRepository
 from src.domain.value_objects.embedding import Embedding
 from src.domain.value_objects.phone import E164Number
 from src.infrastructure.db import mappers
 from src.infrastructure.db.models.call import CallModel
+from src.infrastructure.repositories.call_repository import CallRepository
 
 
 class SqlAlchemyCallRepository(CallRepository):
@@ -70,9 +70,3 @@ class SqlAlchemyCallRepository(CallRepository):
             .limit(limit)
         )
         return [mappers.call_to_entity(model) for model in result]
-
-    async def delete_by_agent_id(self, agent_id: uuid.UUID) -> int:
-        result = await self._session.execute(
-            delete(CallModel).where(CallModel.agent_id == agent_id)
-        )
-        return result.rowcount

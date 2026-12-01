@@ -20,22 +20,18 @@ leaves whatever business the agent already has untouched.
 
 import argparse
 import asyncio
+import contextlib
 
+from src.application.use_cases.register_agent import RegisterAgentCommand
 from src.domain.value_objects.business import (
     BusinessSlug,
     InvalidBusinessSlugError,
 )
 from src.domain.value_objects.phone import E164Number, InvalidPhoneNumberError
-from src.infrastructure.db.repositories import (
-    SqlAlchemyAgentRepository,
-    SqlAlchemyPhoneNumberRepository,
-)
+from src.infrastructure.configs import configure_logging
 from src.infrastructure.db.session import async_session_factory, engine
+from src.infrastructure.dependencies import build_register_agent
 
-from src.application.use_cases.register_agent import (
-    RegisterAgentCommand,
-    RegisterAgentUseCase,
-)
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -43,9 +39,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--assistant-id", required=True, help="Vapi assistant id this row mirrors"
     )
-    parser.add_argument(
-        "--number", required=True, help="The Vapi/Twilio number, E.164"
-    )
+    parser.add_argument("--number", required=True, help="The Vapi/Twilio number, E.164")
     parser.add_argument(
         "--business-id",
         default=None,
@@ -61,6 +55,7 @@ def parse_args() -> argparse.Namespace:
 
 
 async def main() -> None:
+    configure_logging()
     args = parse_args()
 
     try:
@@ -79,11 +74,7 @@ async def main() -> None:
 
     try:
         async with async_session_factory() as session:
-            register_agent = RegisterAgentUseCase(
-                SqlAlchemyAgentRepository(session),
-                SqlAlchemyPhoneNumberRepository(session),
-            )
-            agent, phone_number = await register_agent.execute(
+            agent, phone_number = await build_register_agent(session).execute(
                 RegisterAgentCommand(
                     name=args.name,
                     assistant_id=args.assistant_id,
@@ -105,8 +96,6 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
+    # Ctrl-C is how you hang up; it is not a crash.
+    with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
-    except KeyboardInterrupt:
-        # Ctrl-C is how you hang up; it is not a crash.
-        pass

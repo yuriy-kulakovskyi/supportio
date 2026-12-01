@@ -4,9 +4,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.agent import Agent
-from src.domain.repositories.agent_repository import AgentRepository
 from src.infrastructure.db import mappers
 from src.infrastructure.db.models.agent import AgentModel
+from src.infrastructure.repositories.agent_repository import AgentRepository
 
 
 class SqlAlchemyAgentRepository(AgentRepository):
@@ -44,6 +44,4 @@ class SqlAlchemyAgentRepository(AgentRepository):
         return [mappers.agent_to_entity(model) for model in result]
 
     async def delete(self, agent_id: uuid.UUID) -> None:
-        await self._session.execute(
-            delete(AgentModel).where(AgentModel.id == agent_id)
-        )
+        await self._session.execute(delete(AgentModel).where(AgentModel.id == agent_id))

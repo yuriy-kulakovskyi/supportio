@@ -11,14 +11,16 @@ from src.domain.entities.bottleneck import Bottleneck, BottleneckMatch
 from src.domain.entities.call import Call, CallMatch
 from src.domain.entities.knowledge import Knowledge, KnowledgeMatch
 from src.domain.entities.phone_number import PhoneNumber
-from src.domain.repositories.agent_repository import AgentRepository
-from src.domain.repositories.bottleneck_repository import BottleneckRepository
-from src.domain.repositories.call_repository import CallRepository
-from src.domain.repositories.knowledge_repository import KnowledgeRepository
-from src.domain.repositories.phone_number_repository import PhoneNumberRepository
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.embedding import Embedding
 from src.domain.value_objects.phone import E164Number
+from src.infrastructure.repositories.agent_repository import AgentRepository
+from src.infrastructure.repositories.bottleneck_repository import BottleneckRepository
+from src.infrastructure.repositories.call_repository import CallRepository
+from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
+from src.infrastructure.repositories.phone_number_repository import (
+    PhoneNumberRepository,
+)
 
 
 def _distance(a: Embedding, b: Embedding) -> float:
@@ -146,12 +148,6 @@ class FakeCallRepository(CallRepository):
         ]
         return own[-limit:][::-1]
 
-    async def delete_by_agent_id(self, agent_id: uuid.UUID) -> int:
-        doomed = [k for k, c in self.calls.items() if c.agent_id == agent_id]
-        for key in doomed:
-            del self.calls[key]
-        return len(doomed)
-
 
 class FakeBottleneckRepository(BottleneckRepository):
     """Rows are kept in insertion order; listings return them in that order."""
@@ -223,6 +219,3 @@ class FakeBottleneckRepository(BottleneckRepository):
 
     async def delete_for_call(self, call_id: uuid.UUID) -> None:
         self.bottlenecks = [b for b in self.bottlenecks if b.call_id != call_id]
-
-    async def delete_for_agent(self, agent_id: uuid.UUID) -> None:
-        self.bottlenecks = [b for b in self.bottlenecks if b.agent_id != agent_id]

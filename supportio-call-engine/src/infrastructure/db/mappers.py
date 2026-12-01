@@ -52,6 +52,7 @@ def agent_to_model(entity: Agent) -> AgentModel:
         language=entity.language,
         max_call_duration=entity.max_call_duration,
         is_active=entity.is_active,
+        created_at=entity.created_at,
     )
 
 
@@ -79,6 +80,7 @@ def phone_number_to_model(entity: PhoneNumber) -> PhoneNumberModel:
         provider_sid=entity.provider_sid,
         is_active=entity.is_active,
         agent_id=entity.agent_id,
+        created_at=entity.created_at,
     )
 
 
@@ -108,6 +110,7 @@ def knowledge_to_model(entity: Knowledge) -> KnowledgeModel:
         source=entity.source,
         chunk_index=entity.chunk_index,
         extra=entity.metadata,
+        created_at=entity.created_at,
     )
 
 
@@ -146,6 +149,7 @@ def call_to_model(entity: Call) -> CallModel:
         embedding_model=entity.embedding.model if entity.embedding else None,
         started_at=entity.started_at,
         ended_at=entity.ended_at,
+        created_at=entity.created_at,
     )
 
 
@@ -181,4 +185,5 @@ def bottleneck_to_model(entity: Bottleneck) -> BottleneckModel:
         # A fresh dict: a plain JSONB column is not change-tracked, and the
         # entity's own dict must not end up aliased into the ORM row.
         extra=dict(entity.metadata),
+        created_at=entity.created_at,
     )

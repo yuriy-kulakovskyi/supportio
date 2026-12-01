@@ -6,11 +6,8 @@ only when it needs company-specific facts.
 
 from typing import Any
 
+from src.application.services.knowledge_service import KnowledgeService
 from src.application.tools.base import Tool, ToolContext, ToolResult
-from src.application.use_cases.search_knowledge import (
-    SearchKnowledgeQuery,
-    SearchKnowledgeUseCase,
-)
 
 TOOL_NAME = "search_knowledge_base"
 
@@ -21,8 +18,8 @@ NO_MATCH_REPLY = (
 
 
 class SearchKnowledgeTool(Tool):
-    def __init__(self, use_case: SearchKnowledgeUseCase, limit: int = 3) -> None:
-        self._use_case = use_case
+    def __init__(self, knowledge: KnowledgeService, limit: int = 3) -> None:
+        self._knowledge = knowledge
         self._limit = limit
 
     @property
@@ -67,16 +64,12 @@ class SearchKnowledgeTool(Tool):
         if not query:
             return ToolResult(NO_MATCH_REPLY, matched=False)
 
-        matches = await self._use_case.execute(
-            SearchKnowledgeQuery(
-                agent_id=context.agent_id, query=query, limit=self._limit
-            )
+        matches = await self._knowledge.search(
+            context.agent_id, query, limit=self._limit
         )
         if not matches:
             return ToolResult(NO_MATCH_REPLY, matched=False)
 
         # Vapi expects a single line of speakable text.
-        text = " ".join(
-            " ".join(match.knowledge.content.split()) for match in matches
-        )
+        text = " ".join(" ".join(match.knowledge.content.split()) for match in matches)
         return ToolResult(text, matched=True)

@@ -1,0 +1,10 @@
+# An allowlist: the build context is the whole repository, so everything is
+# excluded unless named here. Above all, no .env file can ever reach the image.
+**
+!infrastructure/tools/pyproject.toml
+!infrastructure/tools/uv.lock
+!infrastructure/tools/alembic.ini
+!supportio-call-engine/src
+supportio-call-engine/src/tests
+**/__pycache__
+**/.DS_Store

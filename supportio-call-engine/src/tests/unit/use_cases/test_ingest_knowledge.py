@@ -1,20 +1,23 @@
 import uuid
 
-from src.application.services.embedding_service import EmbeddingService
 from src.application.use_cases.ingest_knowledge import (
     IngestKnowledgeCommand,
     IngestKnowledgeUseCase,
 )
-from src.tests.fakes import FakeEmbeddingProvider, FakeKnowledgeRepository
+from src.domain.entities.knowledge import Knowledge
+from src.tests.fakes import FakeEmbeddingProvider, FakeKnowledgeRepository, embedding_at
+from src.tests.fakes.clock import NOW, FixedClock
+from src.tests.fakes.services import knowledge_service
 
 
-def make_use_case() -> tuple[
-    IngestKnowledgeUseCase, FakeKnowledgeRepository, FakeEmbeddingProvider
-]:
-    repository = FakeKnowledgeRepository()
+def make_use_case(
+    clock: FixedClock | None = None,
+    existing: list[Knowledge] | None = None,
+) -> tuple[IngestKnowledgeUseCase, FakeKnowledgeRepository, FakeEmbeddingProvider]:
+    repository = FakeKnowledgeRepository(existing)
     provider = FakeEmbeddingProvider()
     return (
-        IngestKnowledgeUseCase(repository, EmbeddingService(provider)),
+        IngestKnowledgeUseCase(knowledge_service(repository, provider, clock)),
         repository,
         provider,
     )
@@ -67,3 +70,44 @@ async def test_no_chunks_means_no_embedding_and_nothing_saved():
     assert saved == []
     assert repository.chunks == {}
     assert provider.document_texts == []
+
+
+async def test_every_chunk_of_a_batch_is_stamped_with_the_same_moment():
+    use_case, _, _ = make_use_case(clock=FixedClock(NOW))
+
+    saved = await use_case.execute(
+        IngestKnowledgeCommand(agent_id=uuid.uuid4(), chunks=["a", "b"])
+    )
+
+    assert [c.created_at for c in saved] == [NOW, NOW]
+
+
+def old_chunk(agent_id: uuid.UUID, content: str) -> Knowledge:
+    return Knowledge(
+        created_at=NOW, agent_id=agent_id, content=content, embedding=embedding_at(0.9)
+    )
+
+
+async def test_by_default_new_chunks_are_added_to_the_existing_ones():
+    agent_id = uuid.uuid4()
+    use_case, repository, _ = make_use_case(existing=[old_chunk(agent_id, "old")])
+
+    await use_case.execute(IngestKnowledgeCommand(agent_id=agent_id, chunks=["new"]))
+
+    assert sorted(c.content for c in repository.chunks.values()) == ["new", "old"]
+
+
+async def test_replace_clears_only_this_agents_existing_chunks_first():
+    agent_id, other_id = uuid.uuid4(), uuid.uuid4()
+    use_case, repository, _ = make_use_case(
+        existing=[old_chunk(agent_id, "old"), old_chunk(other_id, "someone else's")]
+    )
+
+    await use_case.execute(
+        IngestKnowledgeCommand(agent_id=agent_id, chunks=["new"], replace=True)
+    )
+
+    assert sorted(c.content for c in repository.chunks.values()) == [
+        "new",
+        "someone else's",
+    ]

@@ -1,15 +1,15 @@
 """Use case: list what a business has learned to resolve.
 
 Thin by design: it is the operator-facing listing, and it keeps the
-controller and the CLI away from the repository. Unlike the agent listing,
+controller and the CLI away from the services. Unlike the agent listing,
 it shows exactly the rows a live call would retrieve.
 """
 
 import uuid
 from dataclasses import dataclass
 
+from src.application.services.resolved_case_service import ResolvedCaseService
 from src.domain.entities.bottleneck import Bottleneck
-from src.domain.repositories.bottleneck_repository import BottleneckRepository
 from src.domain.value_objects.business import BusinessSlug
 
 
@@ -24,11 +24,11 @@ class ListBusinessBottlenecksQuery:
 
 
 class ListBusinessBottlenecksUseCase:
-    def __init__(self, bottleneck_repository: BottleneckRepository) -> None:
-        self._repository = bottleneck_repository
+    def __init__(self, resolved_cases: ResolvedCaseService) -> None:
+        self._resolved_cases = resolved_cases
 
     async def execute(self, query: ListBusinessBottlenecksQuery) -> list[Bottleneck]:
-        return await self._repository.list_for_business(
+        return await self._resolved_cases.list_for_business(
             business_id=query.business_id,
             agent_id=query.agent_id,
             limit=query.limit,

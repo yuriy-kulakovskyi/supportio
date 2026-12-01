@@ -12,21 +12,23 @@ Re-running appends: pass --replace to clear the agent's existing chunks first.
 
 import argparse
 import asyncio
+import contextlib
 import re
 from pathlib import Path
 
-from src.application.services.embedding_service import EmbeddingService
-from src.application.use_cases.ingest_knowledge import (
-    IngestKnowledgeCommand,
-    IngestKnowledgeUseCase,
+from src.application.use_cases.ingest_knowledge import IngestKnowledgeCommand
+from src.application.use_cases.resolve_agent_by_number import (
+    ResolveAgentByNumberQuery,
 )
+from src.domain.errors.routing import CallRoutingError
 from src.domain.value_objects.phone import E164Number, InvalidPhoneNumberError
-from src.infrastructure.db.repositories import (
-    SqlAlchemyKnowledgeRepository,
-    SqlAlchemyPhoneNumberRepository,
-)
+from src.infrastructure.configs import configure_logging
 from src.infrastructure.db.session import async_session_factory, engine
-from src.infrastructure.dependencies import get_embedding_provider
+from src.infrastructure.dependencies import (
+    build_ingest_knowledge,
+    build_resolve_agent_by_number,
+    get_embedding_provider,
+)
 
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
@@ -71,6 +73,7 @@ def parse_args() -> argparse.Namespace:
 
 
 async def main() -> None:
+    configure_logging()
     args = parse_args()
 
     try:
@@ -87,37 +90,36 @@ async def main() -> None:
 
     try:
         async with async_session_factory() as session:
-            phone_number = await SqlAlchemyPhoneNumberRepository(
-                session
-            ).get_by_number(number)
-            if phone_number is None or phone_number.agent_id is None:
+            # Any agent the number points at, live or not: knowledge is
+            # usually loaded before an agent starts taking calls.
+            try:
+                resolved = await build_resolve_agent_by_number(session).execute(
+                    ResolveAgentByNumberQuery(number, require_routable=False)
+                )
+            except CallRoutingError:
                 raise SystemExit(
                     f"error: {number} is not registered to an agent. "
                     "Run src.cli.register_agent first."
-                )
-
-            repository = SqlAlchemyKnowledgeRepository(session)
-            if args.replace:
-                await repository.delete_for_agent(phone_number.agent_id)
+                ) from None
+            agent_id = resolved.agent.id
 
             provider = get_embedding_provider()
             print(f"loading {provider.model} ...")
             await provider.warmup()
 
             print(f"embedding {len(chunks)} chunks ...")
-            stored = await IngestKnowledgeUseCase(
-                repository, EmbeddingService(provider)
-            ).execute(
+            stored = await build_ingest_knowledge(session).execute(
                 IngestKnowledgeCommand(
-                    agent_id=phone_number.agent_id,
+                    agent_id=agent_id,
                     chunks=chunks,
                     title=args.title or args.file.stem,
                     source=str(args.file),
+                    replace=args.replace,
                 )
             )
             await session.commit()
 
-        print(f"stored {len(stored)} chunks for agent {phone_number.agent_id}")
+        print(f"stored {len(stored)} chunks for agent {agent_id}")
         for chunk in stored[:3]:
             print(f"  [{chunk.chunk_index}] {chunk.content[:70]}")
         if len(stored) > 3:
@@ -127,8 +129,6 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
+    # Ctrl-C is how you hang up; it is not a crash.
+    with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
-    except KeyboardInterrupt:
-        # Ctrl-C is how you hang up; it is not a crash.
-        pass

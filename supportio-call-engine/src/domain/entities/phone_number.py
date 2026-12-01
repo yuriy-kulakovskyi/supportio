@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from src.domain.value_objects.phone import E164Number
@@ -18,12 +18,22 @@ class PhoneNumber:
     agent_id: uuid.UUID | None = None
 
     id: uuid.UUID = field(default_factory=uuid.uuid4)
-    created_at: datetime | None = None
+    # Set by the service that creates the entity, from its Clock; never
+    # defaulted here or by the database, so the caller decides the moment.
+    created_at: datetime = field(kw_only=True)
     updated_at: datetime | None = None
 
     @property
     def country_code(self) -> str:
         return self.number.country_code
+
+    def reassigned(self, *, provider: str, agent_id: uuid.UUID) -> PhoneNumber:
+        """This number routed to `agent_id` through `provider`.
+
+        provider_sid, label, is_active and created_at are kept: they belong to
+        the number, not to whichever agent it happens to route to.
+        """
+        return replace(self, provider=provider, agent_id=agent_id)
 
     def assign_to(self, agent_id: uuid.UUID) -> None:
         self.agent_id = agent_id

@@ -1,24 +1,28 @@
 import uuid
 
-from src.application.services.embedding_service import EmbeddingService
 from src.application.use_cases.search_knowledge import (
     DEFAULT_MIN_SIMILARITY,
     SearchKnowledgeQuery,
     SearchKnowledgeUseCase,
 )
 from src.domain.entities.knowledge import Knowledge
-from src.tests.fakes import FakeEmbeddingProvider, FakeKnowledgeRepository, embedding_at
+from src.tests.fakes import FakeKnowledgeRepository, embedding_at
+from src.tests.fakes.clock import NOW
+from src.tests.fakes.services import knowledge_service
 
 
 def chunk(agent_id: uuid.UUID, content: str, similarity: float) -> Knowledge:
     return Knowledge(
-        agent_id=agent_id, content=content, embedding=embedding_at(similarity)
+        created_at=NOW,
+        agent_id=agent_id,
+        content=content,
+        embedding=embedding_at(similarity),
     )
 
 
 async def search(chunks: list[Knowledge], agent_id: uuid.UUID) -> list[str]:
     use_case = SearchKnowledgeUseCase(
-        FakeKnowledgeRepository(chunks), EmbeddingService(FakeEmbeddingProvider())
+        knowledge_service(FakeKnowledgeRepository(chunks))
     )
     matches = await use_case.execute(
         SearchKnowledgeQuery(agent_id=agent_id, query="how long does a refund take")

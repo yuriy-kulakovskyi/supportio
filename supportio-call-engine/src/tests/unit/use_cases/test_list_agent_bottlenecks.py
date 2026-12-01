@@ -5,12 +5,13 @@ from src.application.use_cases.list_agent_bottlenecks import (
     ListAgentBottlenecksUseCase,
 )
 from src.domain.entities.bottleneck import Bottleneck
-from src.domain.repositories.bottleneck_repository import BottleneckRepository
 from src.domain.value_objects.embedding import Embedding
+from src.infrastructure.repositories.bottleneck_repository import BottleneckRepository
+from src.tests.fakes.clock import NOW
+from src.tests.fakes.services import resolved_case_service
 
 
 class FakeBottleneckRepository(BottleneckRepository):
-
     def __init__(self, bottlenecks: list[Bottleneck]) -> None:
         self._bottlenecks = bottlenecks
         self.list_calls: list[tuple[uuid.UUID, int, int]] = []
@@ -31,20 +32,16 @@ class FakeBottleneckRepository(BottleneckRepository):
     async def search(self, *, business_id, agent_id, query_embedding, limit=3):
         raise NotImplementedError
 
-    async def list_for_business(
-        self, *, business_id, agent_id, limit=50, offset=0
-    ):
+    async def list_for_business(self, *, business_id, agent_id, limit=50, offset=0):
         raise NotImplementedError
 
     async def delete_for_call(self, call_id):
         raise NotImplementedError
 
-    async def delete_for_agent(self, agent_id):
-        raise NotImplementedError
-
 
 def make_bottleneck(agent_id: uuid.UUID, problem: str) -> Bottleneck:
     return Bottleneck(
+        created_at=NOW,
         agent_id=agent_id,
         problem=problem,
         resolution="Fixed it.",
@@ -56,7 +53,9 @@ async def test_returns_only_this_agents_cases():
     agent_id, other_agent_id = uuid.uuid4(), uuid.uuid4()
     own = make_bottleneck(agent_id, "Refund is late")
     foreign = make_bottleneck(other_agent_id, "Password reset fails")
-    use_case = ListAgentBottlenecksUseCase(FakeBottleneckRepository([own, foreign]))
+    use_case = ListAgentBottlenecksUseCase(
+        resolved_case_service(FakeBottleneckRepository([own, foreign]))
+    )
 
     result = await use_case.execute(ListAgentBottlenecksQuery(agent_id=agent_id))
 
@@ -66,7 +65,7 @@ async def test_returns_only_this_agents_cases():
 async def test_passes_limit_and_offset_to_the_repository():
     agent_id = uuid.uuid4()
     repository = FakeBottleneckRepository([])
-    use_case = ListAgentBottlenecksUseCase(repository)
+    use_case = ListAgentBottlenecksUseCase(resolved_case_service(repository))
 
     await use_case.execute(
         ListAgentBottlenecksQuery(agent_id=agent_id, limit=10, offset=20)
@@ -78,7 +77,7 @@ async def test_passes_limit_and_offset_to_the_repository():
 async def test_defaults_to_first_page_of_fifty():
     agent_id = uuid.uuid4()
     repository = FakeBottleneckRepository([])
-    use_case = ListAgentBottlenecksUseCase(repository)
+    use_case = ListAgentBottlenecksUseCase(resolved_case_service(repository))
 
     await use_case.execute(ListAgentBottlenecksQuery(agent_id=agent_id))
 

@@ -8,6 +8,7 @@ from src.infrastructure.db.repositories import (
     SqlAlchemyKnowledgeRepository,
 )
 from src.tests.fakes import embedding_at
+from src.tests.fakes.clock import NOW
 from src.tests.integration.helpers import saved_agent
 
 CALLER = E164Number("+380509998877")
@@ -19,6 +20,7 @@ async def test_call_round_trips_and_resaving_updates_in_place(session):
     repository = SqlAlchemyCallRepository(session)
     call = await repository.save(
         Call(
+            created_at=NOW,
             agent_id=agent.id,
             vapi_call_id="call-1",
             caller_number=CALLER,
@@ -50,6 +52,7 @@ async def test_caller_search_is_scoped_ordered_and_skips_unembedded_calls(sessio
     ]:
         await repository.save(
             Call(
+                created_at=NOW,
                 agent_id=agent_id,
                 vapi_call_id=vapi_id,
                 caller_number=caller,
@@ -57,7 +60,12 @@ async def test_caller_search_is_scoped_ordered_and_skips_unembedded_calls(sessio
             )
         )
     await repository.save(
-        Call(agent_id=agent.id, vapi_call_id="no embedding", caller_number=CALLER)
+        Call(
+            created_at=NOW,
+            agent_id=agent.id,
+            vapi_call_id="no embedding",
+            caller_number=CALLER,
+        )
     )
 
     matches = await repository.search_for_caller(agent.id, CALLER, embedding_at(1.0))
@@ -72,10 +80,23 @@ async def test_knowledge_search_is_scoped_to_the_agent_and_ordered(session):
     repository = SqlAlchemyKnowledgeRepository(session)
     await repository.save_many(
         [
-            Knowledge(agent_id=agent.id, content="far", embedding=embedding_at(0.6)),
-            Knowledge(agent_id=agent.id, content="close", embedding=embedding_at(0.9)),
             Knowledge(
-                agent_id=other_agent.id, content="foreign", embedding=embedding_at(1.0)
+                created_at=NOW,
+                agent_id=agent.id,
+                content="far",
+                embedding=embedding_at(0.6),
+            ),
+            Knowledge(
+                created_at=NOW,
+                agent_id=agent.id,
+                content="close",
+                embedding=embedding_at(0.9),
+            ),
+            Knowledge(
+                created_at=NOW,
+                agent_id=other_agent.id,
+                content="foreign",
+                embedding=embedding_at(1.0),
             ),
         ]
     )

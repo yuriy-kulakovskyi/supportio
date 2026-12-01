@@ -3,18 +3,18 @@
 import uuid
 from dataclasses import dataclass
 
-from src.application.services.embedding_service import EmbeddingService
+from src.application.services.resolved_case_service import (
+    DEFAULT_MIN_SIMILARITY,
+    ResolvedCaseService,
+)
 from src.domain.entities.bottleneck import BottleneckMatch
-from src.domain.repositories.bottleneck_repository import BottleneckRepository
 from src.domain.value_objects.business import BusinessSlug
 
-# Business-wide, so a false positive means telling a caller about an
-# unrelated problem -- the knowledge-base risk, not the narrow caller-scoped
-# one that justifies the 0.75 floor in search_call_history. The blast radius
-# is every agent of the business, which only strengthens the case for this
-# floor. Set accordingly; re-measure with `python -m src.cli.calibrate`
-# against real content.
-DEFAULT_MIN_SIMILARITY = 0.80
+__all__ = [
+    "DEFAULT_MIN_SIMILARITY",
+    "SearchResolvedCasesQuery",
+    "SearchResolvedCasesUseCase",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,20 +30,14 @@ class SearchResolvedCasesQuery:
 
 
 class SearchResolvedCasesUseCase:
-    def __init__(
-        self,
-        bottleneck_repository: BottleneckRepository,
-        embedding_service: EmbeddingService,
-    ) -> None:
-        self._repository = bottleneck_repository
-        self._embeddings = embedding_service
+    def __init__(self, resolved_cases: ResolvedCaseService) -> None:
+        self._resolved_cases = resolved_cases
 
     async def execute(self, query: SearchResolvedCasesQuery) -> list[BottleneckMatch]:
-        query_embedding = await self._embeddings.embed_query(query.query)
-        matches = await self._repository.search(
+        return await self._resolved_cases.search(
             business_id=query.business_id,
             agent_id=query.agent_id,
-            query_embedding=query_embedding,
+            query=query.query,
             limit=query.limit,
+            min_similarity=query.min_similarity,
         )
-        return [m for m in matches if m.similarity >= query.min_similarity]

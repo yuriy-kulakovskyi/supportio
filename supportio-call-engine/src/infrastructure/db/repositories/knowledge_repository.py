@@ -4,10 +4,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.knowledge import Knowledge, KnowledgeMatch
-from src.domain.repositories.knowledge_repository import KnowledgeRepository
 from src.domain.value_objects.embedding import Embedding
 from src.infrastructure.db import mappers
 from src.infrastructure.db.models.knowledge import KnowledgeModel
+from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
 
 
 class SqlAlchemyKnowledgeRepository(KnowledgeRepository):

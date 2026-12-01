@@ -1,5 +1,7 @@
 """The upsert path end to end, where `merge` semantics actually matter."""
 
+from src.application.services.agent_service import AgentService
+from src.application.services.phone_number_service import PhoneNumberService
 from src.application.use_cases.register_agent import (
     RegisterAgentCommand,
     RegisterAgentUseCase,
@@ -10,6 +12,8 @@ from src.infrastructure.db.repositories import (
     SqlAlchemyAgentRepository,
     SqlAlchemyPhoneNumberRepository,
 )
+from src.infrastructure.locks import PostgresAdvisoryLocks
+from src.tests.fakes.clock import FixedClock
 
 NUMBER = E164Number("+380671234567")
 ACME = BusinessSlug("acme")
@@ -28,7 +32,11 @@ def command(**overrides) -> RegisterAgentCommand:
 async def test_rerun_updates_rows_and_keeps_untouched_columns(session):
     agents = SqlAlchemyAgentRepository(session)
     numbers = SqlAlchemyPhoneNumberRepository(session)
-    use_case = RegisterAgentUseCase(agents, numbers)
+    clock = FixedClock()
+    use_case = RegisterAgentUseCase(
+        AgentService(agents, clock, PostgresAdvisoryLocks(session)),
+        PhoneNumberService(numbers, clock),
+    )
     first, _ = await use_case.execute(command(business_id=ACME, system_prompt="Hi"))
     first.voice = "alloy"
     await agents.save(first)

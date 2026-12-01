@@ -1,19 +1,22 @@
 import uuid
+from datetime import timedelta
 
-from src.application.services.embedding_service import EmbeddingService
 from src.application.use_cases.record_call import RecordCallCommand, RecordCallUseCase
 from src.domain.value_objects.phone import E164Number
 from src.tests.fakes import FakeCallRepository, FakeEmbeddingProvider
+from src.tests.fakes.clock import NOW, FixedClock
+from src.tests.fakes.services import call_history_service
 
 CALLER = E164Number("+380509998877")
 
 
-def make_use_case() -> tuple[
-    RecordCallUseCase, FakeCallRepository, FakeEmbeddingProvider
-]:
+def make_use_case(
+    clock: FixedClock | None = None,
+) -> tuple[RecordCallUseCase, FakeCallRepository, FakeEmbeddingProvider]:
     calls = FakeCallRepository()
     provider = FakeEmbeddingProvider()
-    return RecordCallUseCase(calls, EmbeddingService(provider)), calls, provider
+    use_case = RecordCallUseCase(call_history_service(calls, provider, clock))
+    return use_case, calls, provider
 
 
 def command(**overrides) -> RecordCallCommand:
@@ -74,3 +77,22 @@ async def test_embeds_the_summary_rather_than_the_full_transcript():
     )
 
     assert provider.document_texts == ["Refund is late."]
+
+
+async def test_new_call_is_stamped_by_the_clock():
+    use_case, _, _ = make_use_case(clock=FixedClock(NOW))
+
+    call = await use_case.execute(command())
+
+    assert call.created_at == NOW
+
+
+async def test_redelivered_report_keeps_when_the_call_was_first_seen():
+    clock = FixedClock(NOW)
+    use_case, _, _ = make_use_case(clock=clock)
+    await use_case.execute(command())
+    clock.advance(timedelta(minutes=5))
+
+    call = await use_case.execute(command(transcript="Updated transcript."))
+
+    assert call.created_at == NOW

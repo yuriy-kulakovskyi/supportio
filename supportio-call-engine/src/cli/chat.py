@@ -17,47 +17,32 @@ resolved-case lookups stay local.
 
 import argparse
 import asyncio
+import contextlib
 import json
 import uuid
 from datetime import UTC, datetime
 
-from config import settings
-from src.application.services.call_routing_service import CallRoutingService
-from src.application.services.embedding_service import EmbeddingService
-from src.application.tools.registry import ToolRegistry
-from src.application.tools.search_call_history_tool import SearchCallHistoryTool
-from src.application.tools.search_knowledge_tool import SearchKnowledgeTool
-from src.application.tools.search_resolved_cases_tool import SearchResolvedCasesTool
-from src.application.use_cases.extract_bottlenecks import (
-    ExtractBottlenecksCommand,
-    ExtractBottlenecksUseCase,
-)
 from src.application.use_cases.handle_tool_calls import (
     HandleToolCallsCommand,
-    HandleToolCallsUseCase,
     ToolCallCommand,
 )
-from src.application.use_cases.record_call import (
-    RecordCallCommand,
-    RecordCallUseCase,
+from src.application.use_cases.record_end_of_call import RecordEndOfCallCommand
+from src.application.use_cases.resolve_agent_by_number import (
+    ResolveAgentByNumberQuery,
 )
-from src.application.use_cases.search_call_history import SearchCallHistoryUseCase
-from src.application.use_cases.search_knowledge import SearchKnowledgeUseCase
-from src.application.use_cases.search_resolved_cases import (
-    SearchResolvedCasesUseCase,
-)
+from src.config import settings
 from src.domain.entities.agent import Agent
+from src.domain.errors.routing import CallRoutingError
 from src.domain.value_objects.phone import E164Number, InvalidPhoneNumberError
-from src.infrastructure.db.repositories import (
-    SqlAlchemyAgentRepository,
-    SqlAlchemyBottleneckRepository,
-    SqlAlchemyCallRepository,
-    SqlAlchemyKnowledgeRepository,
-    SqlAlchemyPhoneNumberRepository,
-)
+from src.infrastructure.configs import configure_logging
 from src.infrastructure.db.session import async_session_factory, engine
-from src.infrastructure.dependencies import get_embedding_provider
-from src.infrastructure.llm import GroqLLMProvider
+from src.infrastructure.dependencies import (
+    build_handle_tool_calls,
+    build_record_end_of_call,
+    build_resolve_agent_by_number,
+    get_embedding_provider,
+    get_llm_provider,
+)
 
 # One place decides which model this project talks to.
 DEFAULT_LLM = settings.llm_model
@@ -115,6 +100,7 @@ def parse_args() -> argparse.Namespace:
 
 
 async def main() -> None:
+    configure_logging()
     args = parse_args()
 
     try:
@@ -127,65 +113,46 @@ async def main() -> None:
     await provider.warmup()
 
     # The one Groq client in this process, owned by the infrastructure
-    # adapter: no second SDK object, no second read of the API key.
-    llm = GroqLLMProvider()
-    client = llm.client
+    # adapter: no second SDK object, no second read of the API key. The
+    # end-of-call extraction below shares it.
+    client = get_llm_provider().client
 
     try:
         async with async_session_factory() as session:
-            routing = CallRoutingService(
-                SqlAlchemyPhoneNumberRepository(session),
-                SqlAlchemyAgentRepository(session),
-            )
-            agent_id = await routing.resolve_agent_id(number)
-            if agent_id is None:
-                raise SystemExit(f"error: {number} is not routed to an agent.")
-
-            # Resolved once, here: the extraction below must not become a
-            # second source of truth for which business this agent shares with.
-            business_id = await routing.resolve_business_id(agent_id)
-
+            # The business is resolved once, here, for the banner; recording
+            # the call resolves it again exactly as the end-of-call webhook
+            # does, so the two can never disagree on what is shared.
+            try:
+                resolved = await build_resolve_agent_by_number(session).execute(
+                    ResolveAgentByNumberQuery(number)
+                )
+            except CallRoutingError as exc:
+                raise SystemExit(f"error: {exc}") from None
+            if resolved.no_business_reason is not None:
+                print(
+                    f"note: {resolved.no_business_reason} "
+                    "Learning stays with this agent only."
+                )
             # The persona the operator registered is the one the caller should
             # hear; without this the model picks a name of its own.
-            agent = await SqlAlchemyAgentRepository(session).get(agent_id)
+            agent = resolved.agent
 
-            embeddings = EmbeddingService(provider)
-            registry = ToolRegistry(
-                [
-                    SearchKnowledgeTool(
-                        SearchKnowledgeUseCase(
-                            SqlAlchemyKnowledgeRepository(session), embeddings
-                        )
-                    ),
-                    SearchCallHistoryTool(
-                        SearchCallHistoryUseCase(
-                            SqlAlchemyCallRepository(session), embeddings
-                        )
-                    ),
-                    SearchResolvedCasesTool(
-                        SearchResolvedCasesUseCase(
-                            SqlAlchemyBottleneckRepository(session), embeddings
-                        )
-                    ),
-                ]
-            )
-            dispatcher = HandleToolCallsUseCase(registry, routing)
+            dispatcher = build_handle_tool_calls(session)
 
             print(
-                f"agent {agent_id} on {number}, llm {args.model}, "
-                f"business {business_id or '-'}"
+                f"agent {agent.id} on {number}, llm {args.model}, "
+                f"business {resolved.business_id or '-'}"
             )
             print(f"caller {args.caller or 'withheld'}")
             print("Talk to the agent. Type /bye to hang up (or Ctrl-C once).\n")
 
-            messages = [
-                {"role": "system", "content": build_system_prompt(agent)}
-            ]
+            messages = [{"role": "system", "content": build_system_prompt(agent)}]
             started_at = datetime.now(UTC)
             while True:
                 try:
-                    said = input("caller > ").strip()
-                except (EOFError, KeyboardInterrupt):
+                    # A one-person REPL: nothing else runs while it waits for input.
+                    said = input("caller > ").strip()  # noqa: ASYNC250
+                except EOFError, KeyboardInterrupt:
                     print("\n[call ended]")
                     break
                 if said.lower() in HANGUP_WORDS:
@@ -195,30 +162,17 @@ async def main() -> None:
                     continue
 
                 messages.append({"role": "user", "content": said})
-                reply = await respond(
-                    client, args, registry, dispatcher, number, messages
-                )
+                reply = await respond(client, args, dispatcher, number, messages)
                 print(f"agent  > {reply}\n")
 
             # Hanging up is what persists the call, exactly as Vapi's
             # end-of-call-report does in production.
-            await record_call(
-                client,
-                args,
-                session,
-                agent_id,
-                business_id,
-                messages,
-                started_at,
-                llm,
-            )
+            await record_call(client, args, session, number, messages, started_at)
     finally:
         await engine.dispose()
 
 
-async def record_call(
-    client, args, session, agent_id, business_id, messages, started_at, llm
-) -> None:
+async def record_call(client, args, session, number, messages, started_at) -> None:
     turns = [m for m in messages if m["role"] in ("user", "assistant")]
     spoken = [m for m in turns if m.get("content")]
     if not any(m["role"] == "user" for m in spoken):
@@ -235,7 +189,7 @@ async def record_call(
     print("[recording call, please wait ...]")
     try:
         summary = await summarise(client, args.model, transcript)
-    except (KeyboardInterrupt, asyncio.CancelledError):
+    except KeyboardInterrupt, asyncio.CancelledError:
         print("[summary interrupted; storing the transcript alone]")
         summary = None
     except Exception as exc:
@@ -249,16 +203,15 @@ async def record_call(
         except InvalidPhoneNumberError:
             print(f"[caller number {args.caller} is not E.164; stored without it]")
 
-    use_case = RecordCallUseCase(
-        SqlAlchemyCallRepository(session),
-        EmbeddingService(get_embedding_provider()),
-    )
+    # Recorded and learned from in one go, exactly as the end-of-call
+    # webhook does: the call is saved first, and a failed extraction is
+    # reported without costing the call.
     try:
-        call = await use_case.execute(
-            RecordCallCommand(
-                agent_id=agent_id,
+        outcome = await build_record_end_of_call(session).execute(
+            RecordEndOfCallCommand(
                 vapi_call_id=f"cli_{uuid.uuid4().hex[:12]}",
-                caller_number=caller,
+                dialled_number=str(number),
+                caller_number=str(caller) if caller else None,
                 transcript=transcript,
                 summary=summary,
                 started_at=started_at,
@@ -270,48 +223,24 @@ async def record_call(
         print(f"[FAILED to record the call: {exc}]")
         return
 
+    call = outcome.call
+    if call is None:
+        # Only if the number stopped routing to the agent mid-conversation.
+        print(f"[FAILED to record the call: {number} no longer routes to an agent]")
+        return
+
     print(f"[recorded call {call.id}, recallable={call.is_recallable()}]")
     print(f"[remembered] {call.memory_text[:200]}")
 
-    await learn_from_call(
-        session, agent_id, business_id, call, transcript, summary, llm
-    )
-
-
-async def learn_from_call(
-    session, agent_id, business_id, call, transcript, summary, llm
-) -> None:
-    """Extract what was resolved, exactly as the end-of-call webhook does.
-
-    The call is already committed above, so nothing here can lose it; hanging
-    up must not fail because the extraction did.
-    """
-    if not settings.bottleneck_extraction_enabled:
+    if not outcome.extraction_attempted:
         return
-
     print("[learning from the call ...]")
-    try:
-        learned = await ExtractBottlenecksUseCase(
-            SqlAlchemyBottleneckRepository(session),
-            EmbeddingService(get_embedding_provider()),
-            llm,
-        ).execute(
-            ExtractBottlenecksCommand(
-                agent_id=agent_id,
-                call_id=call.id,
-                transcript=transcript,
-                summary=summary,
-                occurred_at=call.ended_at,
-                business_id=business_id,
-            )
-        )
-        await session.commit()
-    except Exception as exc:
-        print(f"[bottleneck extraction failed: {exc}]")
+    if outcome.extraction_error is not None:
+        print(f"[bottleneck extraction failed: {outcome.extraction_error}]")
         return
 
-    print(f"[learned {len(learned)} resolved case(s)]")
-    for bottleneck in learned:
+    print(f"[learned {len(outcome.learned)} resolved case(s)]")
+    for bottleneck in outcome.learned:
         print(f"  - {bottleneck.problem}")
 
 
@@ -327,13 +256,13 @@ async def summarise(client, model: str, transcript: str) -> str:
     return (completion.choices[0].message.content or "").strip()
 
 
-async def respond(client, args, registry, dispatcher, number, messages) -> str:
+async def respond(client, args, dispatcher, number, messages) -> str:
     """One turn: let the model answer, running any tools it asks for."""
     for _ in range(4):  # bounded: a model stuck in a tool loop should stop
         completion = await client.chat.completions.create(
             model=args.model,
             messages=messages,
-            tools=registry.definitions(),
+            tools=dispatcher.tool_definitions(),
             temperature=0.3,
         )
         choice = completion.choices[0].message
@@ -406,8 +335,6 @@ def _arguments(raw: str | dict) -> dict:
 
 
 if __name__ == "__main__":
-    try:
+    # Ctrl-C is how you hang up; it is not a crash.
+    with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
-    except KeyboardInterrupt:
-        # Ctrl-C is how you hang up; it is not a crash.
-        pass

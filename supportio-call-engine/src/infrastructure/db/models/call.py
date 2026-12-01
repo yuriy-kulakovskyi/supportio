@@ -7,7 +7,7 @@ from sqlalchemy import DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from config import settings
+from src.config import settings
 from src.infrastructure.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ class CallModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         nullable=False,
         index=True,
     )
-    agent: Mapped["AgentModel"] = relationship()
+    agent: Mapped[AgentModel] = relationship()
 
     vapi_call_id: Mapped[str] = mapped_column(
         String(128), nullable=False, unique=True, index=True

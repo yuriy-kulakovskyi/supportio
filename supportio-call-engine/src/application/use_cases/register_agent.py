@@ -1,11 +1,11 @@
 """Use case: register a Vapi assistant and the phone number that routes to it."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
+from src.application.services.agent_service import AgentService
+from src.application.services.phone_number_service import PhoneNumberService
 from src.domain.entities.agent import Agent
 from src.domain.entities.phone_number import PhoneNumber
-from src.domain.repositories.agent_repository import AgentRepository
-from src.domain.repositories.phone_number_repository import PhoneNumberRepository
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.phone import E164Number
 
@@ -24,57 +24,27 @@ class RegisterAgentCommand:
 class RegisterAgentUseCase:
     def __init__(
         self,
-        agent_repository: AgentRepository,
-        phone_number_repository: PhoneNumberRepository,
+        agent_service: AgentService,
+        phone_number_service: PhoneNumberService,
     ) -> None:
-        self._agents = agent_repository
-        self._phone_numbers = phone_number_repository
+        self._agents = agent_service
+        self._phone_numbers = phone_number_service
 
-    async def execute(
-        self, command: RegisterAgentCommand
-    ) -> tuple[Agent, PhoneNumber]:
+    async def execute(self, command: RegisterAgentCommand) -> tuple[Agent, PhoneNumber]:
         """Create or update the agent and its number; safe to re-run.
 
-        On an existing agent only the fields in the command change. Everything
-        else (model, voice, greeting, limits, is_active) is kept as it is:
-        `save()` merges the whole row, so starting from a fresh `Agent` would
-        silently reset them to their defaults.
+        On an existing agent or number only the fields in the command change;
+        everything else is kept as it is. Concurrent registrations of the same
+        assistant or number wait for each other instead of racing to insert.
         """
-        existing = await self._agents.get_by_vapi_assistant_id(command.assistant_id)
-
-        if existing is None:
-            agent = Agent(
+        async with self._agents.registration_lock(command.assistant_id, command.number):
+            agent = await self._agents.register(
                 name=command.name,
-                vapi_assistant_id=command.assistant_id,
-                system_prompt=command.system_prompt or "",
+                assistant_id=command.assistant_id,
+                system_prompt=command.system_prompt,
                 business_id=command.business_id,
             )
-        else:
-            agent = replace(
-                existing,
-                name=command.name,
-                # Omitting either value must never unset it: this command is
-                # re-run routinely, and a lost business would silently
-                # un-share the agent's whole case base.
-                system_prompt=command.system_prompt
-                if command.system_prompt is not None
-                else existing.system_prompt,
-                business_id=command.business_id
-                if command.business_id is not None
-                else existing.business_id,
+            phone_number = await self._phone_numbers.assign(
+                command.number, provider=command.provider, agent_id=agent.id
             )
-        agent = await self._agents.save(agent)
-
-        existing_number = await self._phone_numbers.get_by_number(command.number)
-        if existing_number is None:
-            phone_number = PhoneNumber(
-                number=command.number, provider=command.provider, agent_id=agent.id
-            )
-        else:
-            # Same reason as above: keep provider_sid, label and is_active.
-            phone_number = replace(
-                existing_number, provider=command.provider, agent_id=agent.id
-            )
-        phone_number = await self._phone_numbers.save(phone_number)
-
         return agent, phone_number

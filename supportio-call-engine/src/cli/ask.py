@@ -16,46 +16,38 @@ Pass a question with --query to run once and exit instead of looping.
 
 import argparse
 import asyncio
+import contextlib
 
-from src.application.services.call_routing_service import CallRoutingService
-from src.application.services.embedding_service import EmbeddingService
-from src.application.tools.registry import ToolRegistry
 from src.application.tools.search_call_history_tool import (
     TOOL_NAME as HISTORY_TOOL,
 )
-from src.application.tools.search_call_history_tool import SearchCallHistoryTool
 from src.application.tools.search_knowledge_tool import (
     TOOL_NAME as KNOWLEDGE_TOOL,
 )
-from src.application.tools.search_knowledge_tool import SearchKnowledgeTool
 from src.application.tools.search_resolved_cases_tool import (
     TOOL_NAME as RESOLVED_TOOL,
 )
-from src.application.tools.search_resolved_cases_tool import SearchResolvedCasesTool
 from src.application.use_cases.handle_tool_calls import (
     HandleToolCallsCommand,
-    HandleToolCallsUseCase,
     ToolCallCommand,
 )
-from src.application.use_cases.search_call_history import SearchCallHistoryUseCase
+from src.application.use_cases.resolve_agent_by_number import (
+    ResolveAgentByNumberQuery,
+)
 from src.application.use_cases.search_knowledge import (
     DEFAULT_MIN_SIMILARITY,
     SearchKnowledgeQuery,
-    SearchKnowledgeUseCase,
 )
-from src.application.use_cases.search_resolved_cases import (
-    SearchResolvedCasesUseCase,
-)
+from src.domain.errors.routing import CallRoutingError
 from src.domain.value_objects.phone import E164Number, InvalidPhoneNumberError
-from src.infrastructure.db.repositories import (
-    SqlAlchemyAgentRepository,
-    SqlAlchemyBottleneckRepository,
-    SqlAlchemyCallRepository,
-    SqlAlchemyKnowledgeRepository,
-    SqlAlchemyPhoneNumberRepository,
-)
+from src.infrastructure.configs import configure_logging
 from src.infrastructure.db.session import async_session_factory, engine
-from src.infrastructure.dependencies import get_embedding_provider
+from src.infrastructure.dependencies import (
+    build_handle_tool_calls,
+    build_resolve_agent_by_number,
+    build_search_knowledge,
+    get_embedding_provider,
+)
 
 PROMPT = "\n> "
 
@@ -83,6 +75,7 @@ def parse_args() -> argparse.Namespace:
 
 
 async def main() -> None:
+    configure_logging()
     args = parse_args()
 
     try:
@@ -96,37 +89,18 @@ async def main() -> None:
 
     try:
         async with async_session_factory() as session:
-            routing = CallRoutingService(
-                SqlAlchemyPhoneNumberRepository(session),
-                SqlAlchemyAgentRepository(session),
-            )
-            agent_id = await routing.resolve_agent_id(number)
-            if agent_id is None:
-                raise SystemExit(
-                    f"error: {number} is not routed to an agent. "
-                    "Run src.cli.register_agent first."
+            try:
+                resolved = await build_resolve_agent_by_number(session).execute(
+                    ResolveAgentByNumberQuery(number)
                 )
+            except CallRoutingError as exc:
+                raise SystemExit(
+                    f"error: {exc} Run src.cli.register_agent first."
+                ) from None
+            agent_id = resolved.agent.id
 
-            embeddings = EmbeddingService(provider)
-            search = SearchKnowledgeUseCase(
-                SqlAlchemyKnowledgeRepository(session), embeddings
-            )
-            history = SearchCallHistoryUseCase(
-                SqlAlchemyCallRepository(session), embeddings
-            )
-            resolved = SearchResolvedCasesUseCase(
-                SqlAlchemyBottleneckRepository(session), embeddings
-            )
-            use_case = HandleToolCallsUseCase(
-                ToolRegistry(
-                    [
-                        SearchKnowledgeTool(search, limit=args.limit),
-                        SearchCallHistoryTool(history, limit=args.limit),
-                        SearchResolvedCasesTool(resolved, limit=args.limit),
-                    ]
-                ),
-                routing,
-            )
+            use_case = build_handle_tool_calls(session, tool_limit=args.limit)
+            search = build_search_knowledge(session)
 
             print(f"agent {agent_id} on {number}  tool={args.tool}")
             if args.caller:
@@ -138,14 +112,13 @@ async def main() -> None:
             print("Ask a question, or Ctrl-C to quit.")
             while True:
                 try:
-                    question = input(PROMPT).strip()
-                except (EOFError, KeyboardInterrupt):
+                    # A one-person REPL: nothing else runs while it waits for input.
+                    question = input(PROMPT).strip()  # noqa: ASYNC250
+                except EOFError, KeyboardInterrupt:
                     print()
                     return
                 if question:
-                    await ask(
-                        use_case, search, agent_id, number, question, args
-                    )
+                    await ask(use_case, search, agent_id, number, question, args)
     finally:
         await engine.dispose()
 
@@ -189,8 +162,6 @@ async def ask(use_case, search, agent_id, number, question, args) -> None:
 
 
 if __name__ == "__main__":
-    try:
+    # Ctrl-C is how you hang up; it is not a crash.
+    with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
-    except KeyboardInterrupt:
-        # Ctrl-C is how you hang up; it is not a crash.
-        pass

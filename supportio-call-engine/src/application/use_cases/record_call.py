@@ -5,9 +5,8 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from src.application.services.embedding_service import EmbeddingService
+from src.application.services.call_history_service import CallHistoryService
 from src.domain.entities.call import Call
-from src.domain.repositories.call_repository import CallRepository
 from src.domain.value_objects.phone import E164Number
 
 logger = logging.getLogger(__name__)
@@ -25,20 +24,11 @@ class RecordCallCommand:
 
 
 class RecordCallUseCase:
-    def __init__(
-        self,
-        call_repository: CallRepository,
-        embedding_service: EmbeddingService,
-    ) -> None:
-        self._repository = call_repository
-        self._embeddings = embedding_service
+    def __init__(self, call_history: CallHistoryService) -> None:
+        self._call_history = call_history
 
     async def execute(self, command: RecordCallCommand) -> Call:
-        existing = await self._repository.get_by_vapi_call_id(command.vapi_call_id)
-
-        call = Call(
-            # Keep the same row if Vapi re-delivers the report.
-            id=existing.id if existing else uuid.uuid4(),
+        call = await self._call_history.record(
             agent_id=command.agent_id,
             vapi_call_id=command.vapi_call_id,
             caller_number=command.caller_number,
@@ -47,16 +37,9 @@ class RecordCallUseCase:
             started_at=command.started_at,
             ended_at=command.ended_at,
         )
-
-        # Only embed what is worth recalling: an anonymous or empty call is
-        # stored for the record, but never matched against.
-        if call.is_recallable():
-            embeddings = await self._embeddings.embed_documents([call.memory_text])
-            call.embedding = embeddings[0]
-        else:
+        if not call.is_recallable():
             logger.info(
                 "Call %s stored without embedding (no text or no caller id)",
                 command.vapi_call_id,
             )
-
-        return await self._repository.save(call)
+        return call

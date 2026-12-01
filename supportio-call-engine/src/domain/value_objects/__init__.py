@@ -4,9 +4,9 @@ from src.domain.value_objects.phone import E164Number, InvalidPhoneNumberError
 
 __all__ = [
     "BusinessSlug",
-    "InvalidBusinessSlugError",
-    "Embedding",
-    "InvalidEmbeddingError",
     "E164Number",
+    "Embedding",
+    "InvalidBusinessSlugError",
+    "InvalidEmbeddingError",
     "InvalidPhoneNumberError",
 ]

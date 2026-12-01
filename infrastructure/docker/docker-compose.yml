@@ -1,0 +1,70 @@
+# Pinned: Compose otherwise names the project after this folder ("docker"),
+# which would point at a new, empty volume instead of supportio_postgres_data.
+name: supportio
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: supportio-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: supportio
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d supportio"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-off: brings the schema to head, then exits. The API starts only after
+  # it succeeded, so it never runs against an old schema. Migrations never run
+  # inside the app itself, where several replicas could race each other.
+  call-engine-migrate:
+    build: &call-engine-build
+      context: ../..
+      dockerfile: infrastructure/docker/call-engine.Dockerfile
+      args:
+        # Baked into the image; keep it equal to EMBEDDING_MODEL in the .env.
+        EMBEDDING_MODEL: intfloat/multilingual-e5-base
+    image: supportio-call-engine:local
+    command: ["alembic", "-c", "/app/infrastructure/tools/alembic.ini", "upgrade", "head"]
+    env_file: &call-engine-env-file ../../supportio-call-engine/.env
+    environment: &call-engine-env
+      # The .env points at the host port (localhost:5433); inside Compose the
+      # database is reached by service name on its own port.
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/supportio
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  call-engine:
+    build: *call-engine-build
+    image: supportio-call-engine:local
+    env_file: *call-engine-env-file
+    environment: *call-engine-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      call-engine-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # The slim image has no curl; Python is there anyway.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # Loading the embedding model takes a while on a cold start.
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

@@ -6,8 +6,8 @@ from src.infrastructure.db.models.knowledge import KnowledgeModel
 from src.infrastructure.db.models.phone_number import PhoneNumberModel
 
 __all__ = [
-    "Base",
     "AgentModel",
+    "Base",
     "BottleneckModel",
     "CallModel",
     "KnowledgeModel",

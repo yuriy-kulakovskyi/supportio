@@ -7,7 +7,7 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Tex
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from config import settings
+from src.config import settings
 from src.infrastructure.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 

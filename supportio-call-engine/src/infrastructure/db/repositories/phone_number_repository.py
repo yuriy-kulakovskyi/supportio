@@ -4,10 +4,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.phone_number import PhoneNumber
-from src.domain.repositories.phone_number_repository import PhoneNumberRepository
 from src.domain.value_objects.phone import E164Number
 from src.infrastructure.db import mappers
 from src.infrastructure.db.models.phone_number import PhoneNumberModel
+from src.infrastructure.repositories.phone_number_repository import (
+    PhoneNumberRepository,
+)
 
 
 class SqlAlchemyPhoneNumberRepository(PhoneNumberRepository):
@@ -15,9 +17,7 @@ class SqlAlchemyPhoneNumberRepository(PhoneNumberRepository):
         self._session = session
 
     async def save(self, phone_number: PhoneNumber) -> PhoneNumber:
-        model = await self._session.merge(
-            mappers.phone_number_to_model(phone_number)
-        )
+        model = await self._session.merge(mappers.phone_number_to_model(phone_number))
         await self._session.flush()
         await self._session.refresh(model)
         return mappers.phone_number_to_entity(model)

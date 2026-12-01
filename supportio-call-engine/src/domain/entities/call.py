@@ -26,7 +26,9 @@ class Call:
     ended_at: datetime | None = None
 
     id: uuid.UUID = field(default_factory=uuid.uuid4)
-    created_at: datetime | None = None
+    # Set by the service that creates the entity, from its Clock; never
+    # defaulted here or by the database, so the caller decides the moment.
+    created_at: datetime = field(kw_only=True)
     updated_at: datetime | None = None
 
     @property

@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from src.domain.value_objects.business import BusinessSlug
@@ -28,8 +28,35 @@ class Agent:
     is_active: bool = True
 
     id: uuid.UUID = field(default_factory=uuid.uuid4)
-    created_at: datetime | None = None
+    # Set by the service that creates the entity, from its Clock; never
+    # defaulted here or by the database, so the caller decides the moment.
+    created_at: datetime = field(kw_only=True)
     updated_at: datetime | None = None
+
+    def reregistered(
+        self,
+        *,
+        name: str,
+        system_prompt: str | None,
+        business_id: BusinessSlug | None,
+    ) -> Agent:
+        """This agent with a re-run registration applied; the rest is kept.
+
+        Everything outside the registration (model, voice, greeting, limits,
+        is_active, created_at) stays as it is: `save()` merges the whole row,
+        so starting from a fresh `Agent` would silently reset them.
+        """
+        return replace(
+            self,
+            name=name,
+            # Omitting either value must never unset it: registration is
+            # re-run routinely, and a lost business would silently un-share
+            # the agent's whole case base.
+            system_prompt=system_prompt
+            if system_prompt is not None
+            else self.system_prompt,
+            business_id=business_id if business_id is not None else self.business_id,
+        )
 
     def deactivate(self) -> None:
         self.is_active = False

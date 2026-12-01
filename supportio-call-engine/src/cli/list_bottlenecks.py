@@ -15,23 +15,26 @@ Nothing here writes: the rows are produced by the end-of-call report.
 
 import argparse
 import asyncio
+import contextlib
 
-from src.application.services.call_routing_service import CallRoutingService
 from src.application.use_cases.list_agent_bottlenecks import (
     ListAgentBottlenecksQuery,
-    ListAgentBottlenecksUseCase,
 )
 from src.application.use_cases.list_business_bottlenecks import (
     ListBusinessBottlenecksQuery,
-    ListBusinessBottlenecksUseCase,
 )
+from src.application.use_cases.resolve_agent_by_number import (
+    ResolveAgentByNumberQuery,
+)
+from src.domain.errors.routing import CallRoutingError
 from src.domain.value_objects.phone import E164Number, InvalidPhoneNumberError
-from src.infrastructure.db.repositories import (
-    SqlAlchemyAgentRepository,
-    SqlAlchemyBottleneckRepository,
-    SqlAlchemyPhoneNumberRepository,
-)
+from src.infrastructure.configs import configure_logging
 from src.infrastructure.db.session import async_session_factory, engine
+from src.infrastructure.dependencies import (
+    build_list_agent_bottlenecks,
+    build_list_business_bottlenecks,
+    build_resolve_agent_by_number,
+)
 
 MAX_LIMIT = 200
 
@@ -50,6 +53,7 @@ def parse_args() -> argparse.Namespace:
 
 
 async def main() -> None:
+    configure_logging()
     args = parse_args()
 
     # Postgres rejects a negative LIMIT or OFFSET, which would otherwise
@@ -64,30 +68,25 @@ async def main() -> None:
 
     try:
         async with async_session_factory() as session:
-            routing = CallRoutingService(
-                SqlAlchemyPhoneNumberRepository(session),
-                SqlAlchemyAgentRepository(session),
-            )
-            agent_id = await routing.resolve_agent_id(number)
-            if agent_id is None:
-                raise SystemExit(
-                    f"error: {number} is not routed to an agent. "
-                    "Run src.cli.register_agent first."
+            try:
+                resolved = await build_resolve_agent_by_number(session).execute(
+                    ResolveAgentByNumberQuery(number)
                 )
+            except CallRoutingError as exc:
+                raise SystemExit(
+                    f"error: {exc} Run src.cli.register_agent first."
+                ) from None
+            agent_id = resolved.agent.id
 
             business_id = None
             if args.business:
-                business_id = await routing.resolve_business_id(agent_id)
-                if business_id is None:
+                business_id = resolved.business_id
+                reason = resolved.no_business_reason
+                if reason is not None:
                     # No branching in the query path: the scope's own fallback
                     # already narrows this to the agent's own cases.
-                    print(
-                        "note: this agent has no business; "
-                        "showing its own cases only"
-                    )
-                bottlenecks = await ListBusinessBottlenecksUseCase(
-                    SqlAlchemyBottleneckRepository(session)
-                ).execute(
+                    print(f"note: {reason} Showing its own cases only.")
+                bottlenecks = await build_list_business_bottlenecks(session).execute(
                     ListBusinessBottlenecksQuery(
                         business_id=business_id,
                         agent_id=agent_id,
@@ -96,9 +95,7 @@ async def main() -> None:
                     )
                 )
             else:
-                bottlenecks = await ListAgentBottlenecksUseCase(
-                    SqlAlchemyBottleneckRepository(session)
-                ).execute(
+                bottlenecks = await build_list_agent_bottlenecks(session).execute(
                     ListAgentBottlenecksQuery(
                         agent_id=agent_id,
                         limit=limit,
@@ -125,8 +122,6 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
+    # Ctrl-C is how you hang up; it is not a crash.
+    with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
-    except KeyboardInterrupt:
-        # Ctrl-C is how you hang up; it is not a crash.
-        pass

@@ -4,9 +4,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.application.services.embedding_service import EmbeddingService
+from src.application.services.knowledge_service import KnowledgeService
 from src.domain.entities.knowledge import Knowledge
-from src.domain.repositories.knowledge_repository import KnowledgeRepository
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,35 +15,22 @@ class IngestKnowledgeCommand:
     title: str | None = None
     source: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Clear the agent's existing knowledge first, in the same transaction, so
+    # a re-import replaces rather than appends.
+    replace: bool = False
 
 
 class IngestKnowledgeUseCase:
-    def __init__(
-        self,
-        knowledge_repository: KnowledgeRepository,
-        embedding_service: EmbeddingService,
-    ) -> None:
-        self._repository = knowledge_repository
-        self._embeddings = embedding_service
+    def __init__(self, knowledge: KnowledgeService) -> None:
+        self._knowledge = knowledge
 
     async def execute(self, command: IngestKnowledgeCommand) -> list[Knowledge]:
-        if not command.chunks:
-            return []
-
-        embeddings = await self._embeddings.embed_documents(command.chunks)
-
-        entities = [
-            Knowledge(
-                agent_id=command.agent_id,
-                content=content,
-                embedding=embedding,
-                title=command.title,
-                source=command.source,
-                chunk_index=index,
-                metadata=dict(command.metadata),
-            )
-            for index, (content, embedding) in enumerate(
-                zip(command.chunks, embeddings, strict=True)
-            )
-        ]
-        return await self._repository.save_many(entities)
+        if command.replace:
+            await self._knowledge.delete_for_agent(command.agent_id)
+        return await self._knowledge.ingest(
+            command.agent_id,
+            command.chunks,
+            title=command.title,
+            source=command.source,
+            metadata=command.metadata,
+        )

@@ -31,13 +31,13 @@ class BusinessSlug:
             )
 
     @classmethod
-    def parse(cls, raw: str) -> "BusinessSlug":
+    def parse(cls, raw: str) -> BusinessSlug:
         """Normalise loose input ('  Acme Corp ') before validating."""
         cleaned = re.sub(r"\s+", "-", raw.strip().lower())
         return cls(cleaned)
 
     @classmethod
-    def parse_or_none(cls, raw: str | None) -> "BusinessSlug | None":
+    def parse_or_none(cls, raw: str | None) -> BusinessSlug | None:
         """The ONLY blank-to-NULL conversion in the codebase.
 
         A blank business id means 'no business', never a business whose id is

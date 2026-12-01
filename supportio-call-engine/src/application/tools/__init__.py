@@ -5,12 +5,12 @@ from src.application.tools.search_knowledge_tool import SearchKnowledgeTool
 from src.application.tools.search_resolved_cases_tool import SearchResolvedCasesTool
 
 __all__ = [
-    "Tool",
-    "ToolContext",
-    "ToolResult",
-    "ToolRegistry",
-    "UnknownToolError",
     "SearchCallHistoryTool",
     "SearchKnowledgeTool",
     "SearchResolvedCasesTool",
+    "Tool",
+    "ToolContext",
+    "ToolRegistry",
+    "ToolResult",
+    "UnknownToolError",
 ]

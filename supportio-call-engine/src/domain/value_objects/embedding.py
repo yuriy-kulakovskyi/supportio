@@ -18,14 +18,14 @@ class Embedding:
             raise InvalidEmbeddingError("embedding vector is empty")
 
     @classmethod
-    def of(cls, values: list[float], model: str) -> "Embedding":
+    def of(cls, values: list[float], model: str) -> Embedding:
         return cls(tuple(values), model)
 
     @property
     def dimensions(self) -> int:
         return len(self.vector)
 
-    def cosine_similarity(self, other: "Embedding") -> float:
+    def cosine_similarity(self, other: Embedding) -> float:
         if self.dimensions != other.dimensions:
             raise InvalidEmbeddingError(
                 f"dimension mismatch: {self.dimensions} vs {other.dimensions}"

@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+# A newer push to the same branch or PR makes the running checks moot.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supportio-call-engine
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: infrastructure/tools/uv.lock
+      # The project config lives in infrastructure/tools; commands run from the
+      # service folder so `src` and `.env`-relative paths resolve as locally.
+      # uv installs the Python that requires-python asks for.
+      - run: uv sync --frozen --project ../infrastructure/tools
+      - run: uv run --project ../infrastructure/tools ruff check --config ../infrastructure/tools/pyproject.toml .
+      - run: uv run --project ../infrastructure/tools ruff format --check --config ../infrastructure/tools/pyproject.toml .
+      - run: uv run --project ../infrastructure/tools pyright -p ../infrastructure/tools
+
+  unit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supportio-call-engine
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: infrastructure/tools/uv.lock
+      - run: uv sync --frozen --project ../infrastructure/tools
+      # src/tests/conftest.py supplies dummy settings, so no env is needed here.
+      - run: uv run --project ../infrastructure/tools pytest -c ../infrastructure/tools/pyproject.toml -m "not integration"
+
+  integration:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supportio-call-engine
+    # Only for the Alembic steps. The pytest fixtures start their own
+    # pgvector container through testcontainers, using the runner's Docker.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # Dummy values only: config.Settings refuses to start without them, and
+    # nothing in this job talks to Groq or Vapi.
+    env:
+      DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/ci
+      GROQ_API_KEY: ci-dummy-groq-key
+      VAPI_API_KEY: ci-dummy-vapi-key
+      EMBEDDING_MODEL: ci-dummy-embedding-model
+      # Matches the fake embedding provider the tests use.
+      EMBEDDING_DIM: "3"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: infrastructure/tools/uv.lock
+      - run: uv sync --frozen --project ../infrastructure/tools
+      - run: uv run --project ../infrastructure/tools pytest -c ../infrastructure/tools/pyproject.toml -m integration
+      # Fails when the models have drifted from the migrations.
+      - name: Migrate to head and check for model drift
+        run: uv run --project ../infrastructure/tools alembic -c ../infrastructure/tools/alembic.ini upgrade head && uv run --project ../infrastructure/tools alembic -c ../infrastructure/tools/alembic.ini check
+
+  # Confirms the image still builds; nothing is pushed anywhere.
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/call-engine.Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

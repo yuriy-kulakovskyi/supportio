@@ -29,3 +29,6 @@ htmlcov/
 
 # Local planning notes
 /docs/
+
+# Claude Code agent worktrees
+/.claude/

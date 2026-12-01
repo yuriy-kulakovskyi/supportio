@@ -2,11 +2,8 @@
 
 from typing import Any
 
+from src.application.services.call_history_service import CallHistoryService
 from src.application.tools.base import Tool, ToolContext, ToolResult
-from src.application.use_cases.search_call_history import (
-    SearchCallHistoryQuery,
-    SearchCallHistoryUseCase,
-)
 
 TOOL_NAME = "search_call_history"
 
@@ -21,8 +18,8 @@ NO_MATCH_REPLY = (
 
 
 class SearchCallHistoryTool(Tool):
-    def __init__(self, use_case: SearchCallHistoryUseCase, limit: int = 3) -> None:
-        self._use_case = use_case
+    def __init__(self, call_history: CallHistoryService, limit: int = 3) -> None:
+        self._call_history = call_history
         self._limit = limit
 
     @property
@@ -70,13 +67,8 @@ class SearchCallHistoryTool(Tool):
         if not query:
             return ToolResult(NO_MATCH_REPLY, matched=False)
 
-        matches = await self._use_case.execute(
-            SearchCallHistoryQuery(
-                agent_id=context.agent_id,
-                caller_number=context.caller_number,
-                query=query,
-                limit=self._limit,
-            )
+        matches = await self._call_history.search(
+            context.agent_id, context.caller_number, query, limit=self._limit
         )
         if not matches:
             return ToolResult(NO_MATCH_REPLY, matched=False)

@@ -8,6 +8,7 @@ from src.domain.entities.bottleneck import Bottleneck
 from src.domain.value_objects.business import BusinessSlug
 from src.infrastructure.db.repositories import SqlAlchemyBottleneckRepository
 from src.tests.fakes import embedding_at
+from src.tests.fakes.clock import NOW
 from src.tests.integration.helpers import saved_agent, saved_call
 
 ACME = BusinessSlug("acme")
@@ -22,6 +23,7 @@ def case(
     occurred_at: datetime | None = None,
 ) -> Bottleneck:
     return Bottleneck(
+        created_at=NOW,
         agent_id=agent_id,
         business_id=business_id,
         problem=problem,
@@ -60,7 +62,9 @@ async def test_without_a_business_only_the_agents_own_rows_are_visible(session):
     me = await saved_agent(session)
     other = await saved_agent(session)
     repository = SqlAlchemyBottleneckRepository(session)
-    await repository.save_many([case(me.id, None, "mine"), case(other.id, None, "theirs")])
+    await repository.save_many(
+        [case(me.id, None, "mine"), case(other.id, None, "theirs")]
+    )
 
     visible = await repository.list_for_business(business_id=None, agent_id=me.id)
 

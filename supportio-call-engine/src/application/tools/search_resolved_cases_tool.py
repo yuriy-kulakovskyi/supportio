@@ -7,11 +7,8 @@ found again. It also works when the caller's number was withheld.
 
 from typing import Any
 
+from src.application.services.resolved_case_service import ResolvedCaseService
 from src.application.tools.base import Tool, ToolContext, ToolResult
-from src.application.use_cases.search_resolved_cases import (
-    SearchResolvedCasesQuery,
-    SearchResolvedCasesUseCase,
-)
 
 TOOL_NAME = "search_resolved_cases"
 
@@ -22,8 +19,8 @@ NO_MATCH_REPLY = (
 
 
 class SearchResolvedCasesTool(Tool):
-    def __init__(self, use_case: SearchResolvedCasesUseCase, limit: int = 3) -> None:
-        self._use_case = use_case
+    def __init__(self, resolved_cases: ResolvedCaseService, limit: int = 3) -> None:
+        self._resolved_cases = resolved_cases
         self._limit = limit
 
     @property
@@ -70,13 +67,11 @@ class SearchResolvedCasesTool(Tool):
         if not query:
             return ToolResult(NO_MATCH_REPLY, matched=False)
 
-        matches = await self._use_case.execute(
-            SearchResolvedCasesQuery(
-                business_id=context.business_id,
-                agent_id=context.agent_id,
-                query=query,
-                limit=self._limit,
-            )
+        matches = await self._resolved_cases.search(
+            business_id=context.business_id,
+            agent_id=context.agent_id,
+            query=query,
+            limit=self._limit,
         )
         if not matches:
             return ToolResult(NO_MATCH_REPLY, matched=False)

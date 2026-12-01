@@ -4,11 +4,11 @@ from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.bottleneck import Bottleneck, BottleneckMatch
-from src.domain.repositories.bottleneck_repository import BottleneckRepository
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.embedding import Embedding
 from src.infrastructure.db import mappers
 from src.infrastructure.db.models.bottleneck import BottleneckModel
+from src.infrastructure.repositories.bottleneck_repository import BottleneckRepository
 
 
 class SqlAlchemyBottleneckRepository(BottleneckRepository):
@@ -115,11 +115,6 @@ class SqlAlchemyBottleneckRepository(BottleneckRepository):
 
         await self._session.execute(
             delete(BottleneckModel).where(BottleneckModel.call_id == call_id)
-        )
-
-    async def delete_for_agent(self, agent_id: uuid.UUID) -> None:
-        await self._session.execute(
-            delete(BottleneckModel).where(BottleneckModel.agent_id == agent_id)
         )
 
     # --- internals ---------------------------------------------------------

@@ -1,6 +1,5 @@
 import uuid
 
-from src.application.services.embedding_service import EmbeddingService
 from src.application.use_cases.search_call_history import (
     DEFAULT_MIN_SIMILARITY,
     SearchCallHistoryQuery,
@@ -9,7 +8,9 @@ from src.application.use_cases.search_call_history import (
 from src.domain.entities.call import Call
 from src.domain.value_objects.embedding import Embedding
 from src.domain.value_objects.phone import E164Number
-from src.tests.fakes import FakeCallRepository, FakeEmbeddingProvider, embedding_at
+from src.tests.fakes import FakeCallRepository, embedding_at
+from src.tests.fakes.clock import NOW
+from src.tests.fakes.services import call_history_service
 
 CALLER = E164Number("+380509998877")
 OTHER_CALLER = E164Number("+380631112233")
@@ -22,6 +23,7 @@ def past_call(
     embedding: Embedding | None,
 ) -> Call:
     return Call(
+        created_at=NOW,
         agent_id=agent_id,
         vapi_call_id=str(uuid.uuid4()),
         caller_number=caller,
@@ -31,9 +33,7 @@ def past_call(
 
 
 async def search(calls: list[Call], agent_id: uuid.UUID) -> list[str]:
-    use_case = SearchCallHistoryUseCase(
-        FakeCallRepository(calls), EmbeddingService(FakeEmbeddingProvider())
-    )
+    use_case = SearchCallHistoryUseCase(call_history_service(FakeCallRepository(calls)))
     matches = await use_case.execute(
         SearchCallHistoryQuery(
             agent_id=agent_id, caller_number=CALLER, query="my refund"
@@ -62,7 +62,9 @@ async def test_ignores_other_callers_and_other_agents():
 async def test_respects_the_similarity_floor():
     agent_id = uuid.uuid4()
     calls = [
-        past_call(agent_id, CALLER, "Close", embedding_at(DEFAULT_MIN_SIMILARITY + 0.01)),
+        past_call(
+            agent_id, CALLER, "Close", embedding_at(DEFAULT_MIN_SIMILARITY + 0.01)
+        ),
         past_call(agent_id, CALLER, "Far", embedding_at(DEFAULT_MIN_SIMILARITY - 0.01)),
     ]
 

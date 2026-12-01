@@ -1,19 +1,17 @@
 import json
+import logging
 import uuid
 
-from src.application.services.embedding_service import EmbeddingService
+from src.application.services.resolved_case_service import MAX_CASES, MAX_FIELD_CHARS
+from src.application.use_cases import extract_bottlenecks
 from src.application.use_cases.extract_bottlenecks import (
-    MAX_CASES,
-    MAX_FIELD_CHARS,
     ExtractBottlenecksCommand,
     ExtractBottlenecksUseCase,
 )
 from src.domain.value_objects.business import BusinessSlug
-from src.tests.fakes import (
-    FakeBottleneckRepository,
-    FakeEmbeddingProvider,
-    FakeLLMProvider,
-)
+from src.tests.fakes import FakeBottleneckRepository, FakeLLMProvider
+from src.tests.fakes.clock import NOW, FixedClock
+from src.tests.fakes.services import resolved_case_service
 
 ACME = BusinessSlug("acme")
 ONE_CASE = json.dumps(
@@ -23,11 +21,13 @@ ONE_CASE = json.dumps(
 
 def make_use_case(
     *replies: str,
+    clock: FixedClock | None = None,
 ) -> tuple[ExtractBottlenecksUseCase, FakeBottleneckRepository, FakeLLMProvider]:
+    clock = clock or FixedClock()
     repository = FakeBottleneckRepository()
     llm = FakeLLMProvider(list(replies))
     use_case = ExtractBottlenecksUseCase(
-        repository, EmbeddingService(FakeEmbeddingProvider()), llm
+        resolved_case_service(repository, llm, clock=clock)
     )
     return use_case, repository, llm
 
@@ -61,7 +61,9 @@ async def test_valid_reply_is_saved_with_scope_and_provenance():
 async def test_sends_the_summary_to_the_llm_when_there_is_one():
     use_case, _, llm = make_use_case(ONE_CASE)
 
-    await use_case.execute(command(transcript="Long transcript", summary="Short summary"))
+    await use_case.execute(
+        command(transcript="Long transcript", summary="Short summary")
+    )
 
     assert llm.prompts[0][1] == "Short summary"
 
@@ -130,3 +132,33 @@ async def test_rerun_for_the_same_call_replaces_instead_of_duplicating():
     await use_case.execute(cmd)
 
     assert [b.problem for b in repository.bottlenecks] == ["Refund is late"]
+
+
+async def test_learned_cases_are_stamped_by_the_clock():
+    use_case, _, _ = make_use_case(ONE_CASE, clock=FixedClock(NOW))
+
+    learned = await use_case.execute(command())
+
+    assert [case.created_at for case in learned] == [NOW]
+
+
+async def test_an_unusable_reply_is_logged_with_why(caplog, monkeypatch):
+    # Alembic's fileConfig, run by the integration fixtures earlier in the
+    # session, disables every logger that already exists -- this one included.
+    monkeypatch.setattr(extract_bottlenecks.logger, "disabled", False)
+    expected = {
+        "not json": "returned non-JSON",
+        "[1, 2]": "returned a non-object",
+        '{"cases": "nope"}': "returned no 'cases' list",
+    }
+    for reply, message in expected.items():
+        use_case, _, _ = make_use_case(reply)
+        cmd = command()
+        caplog.clear()
+
+        with caplog.at_level(logging.WARNING):
+            await use_case.execute(cmd)
+
+        assert [r.getMessage() for r in caplog.records] == [
+            f"Extraction for call {cmd.call_id} {message}"
+        ], reply

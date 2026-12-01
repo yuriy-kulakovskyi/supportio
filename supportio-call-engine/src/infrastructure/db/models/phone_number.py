@@ -31,7 +31,7 @@ class PhoneNumberModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ForeignKey("agents.id", ondelete="SET NULL"),
         index=True,
     )
-    agent: Mapped["AgentModel | None"] = relationship(back_populates="phone_numbers")
+    agent: Mapped[AgentModel | None] = relationship(back_populates="phone_numbers")
 
     def __repr__(self) -> str:
         return f"<PhoneNumberModel id={self.id} number={self.number!r}>"

@@ -1,19 +1,37 @@
-"""Composition root: wires adapters into use cases for FastAPI."""
+"""Composition root: wires adapters into services, and services into use cases.
 
+Two entry points share it. FastAPI resolves the `*Dep` aliases per request;
+the CLIs call the `build_*` functions with a session they own. Both build
+the same graph, so a CLI exercises exactly what a live call does.
+"""
+
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.application.ports.clock import Clock
 from src.application.ports.embedding_provider import EmbeddingProvider
+from src.application.ports.llm_provider import LLMProvider
+from src.application.ports.locks import Locks
+from src.application.ports.log_context import LogContext
+from src.application.services.agent_service import AgentService
+from src.application.services.call_history_service import CallHistoryService
 from src.application.services.call_routing_service import CallRoutingService
 from src.application.services.embedding_service import EmbeddingService
+from src.application.services.knowledge_service import KnowledgeService
+from src.application.services.phone_number_service import PhoneNumberService
+from src.application.services.resolved_case_service import ResolvedCaseService
+from src.application.tools.base import Tool
 from src.application.tools.registry import ToolRegistry
 from src.application.tools.search_call_history_tool import SearchCallHistoryTool
 from src.application.tools.search_knowledge_tool import SearchKnowledgeTool
 from src.application.tools.search_resolved_cases_tool import SearchResolvedCasesTool
-from src.application.use_cases.extract_bottlenecks import ExtractBottlenecksUseCase
+from src.application.use_cases.calibrate_knowledge_floor import (
+    CalibrateKnowledgeFloorUseCase,
+)
 from src.application.use_cases.handle_tool_calls import HandleToolCallsUseCase
 from src.application.use_cases.ingest_knowledge import IngestKnowledgeUseCase
 from src.application.use_cases.list_agent_bottlenecks import (
@@ -22,17 +40,14 @@ from src.application.use_cases.list_agent_bottlenecks import (
 from src.application.use_cases.list_business_bottlenecks import (
     ListBusinessBottlenecksUseCase,
 )
-from src.application.use_cases.record_call import RecordCallUseCase
-from src.application.use_cases.search_call_history import SearchCallHistoryUseCase
-from src.application.use_cases.search_knowledge import SearchKnowledgeUseCase
-from src.application.use_cases.search_resolved_cases import (
-    SearchResolvedCasesUseCase,
+from src.application.use_cases.record_end_of_call import RecordEndOfCallUseCase
+from src.application.use_cases.register_agent import RegisterAgentUseCase
+from src.application.use_cases.resolve_agent_by_number import (
+    ResolveAgentByNumberUseCase,
 )
-from src.domain.repositories.agent_repository import AgentRepository
-from src.domain.repositories.bottleneck_repository import BottleneckRepository
-from src.domain.repositories.call_repository import CallRepository
-from src.domain.repositories.knowledge_repository import KnowledgeRepository
-from src.domain.repositories.phone_number_repository import PhoneNumberRepository
+from src.application.use_cases.search_knowledge import SearchKnowledgeUseCase
+from src.config import settings
+from src.infrastructure.clock import SystemClock
 from src.infrastructure.db.repositories import (
     SqlAlchemyAgentRepository,
     SqlAlchemyBottleneckRepository,
@@ -43,11 +58,61 @@ from src.infrastructure.db.repositories import (
 from src.infrastructure.db.session import get_session
 from src.infrastructure.embeddings import SentenceTransformerEmbeddingProvider
 from src.infrastructure.llm import GroqLLMProvider
+from src.infrastructure.locks import PostgresAdvisoryLocks
+from src.infrastructure.log_context import ContextVarLogContext
+from src.infrastructure.metered import MeteredEmbeddingProvider, MeteredTool
+from src.infrastructure.repositories.agent_repository import AgentRepository
+from src.infrastructure.repositories.bottleneck_repository import BottleneckRepository
+from src.infrastructure.repositories.call_repository import CallRepository
+from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
+from src.infrastructure.repositories.phone_number_repository import (
+    PhoneNumberRepository,
+)
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
-# --- repositories -----------------------------------------------------------
+# --- process-wide adapters ----------------------------------------------------
+
+
+@lru_cache
+def get_embedding_provider() -> EmbeddingProvider:
+    """One model instance per process: the weights are ~1 GB of RAM."""
+    return MeteredEmbeddingProvider(SentenceTransformerEmbeddingProvider())
+
+
+@lru_cache
+def get_embedding_service() -> EmbeddingService:
+    return EmbeddingService(get_embedding_provider())
+
+
+@lru_cache
+def get_clock() -> Clock:
+    return SystemClock()
+
+
+@lru_cache
+def get_llm_provider() -> GroqLLMProvider:
+    """One client per process, as with the embedding provider."""
+    return GroqLLMProvider()
+
+
+@lru_cache
+def get_log_context() -> LogContext:
+    """Stateless itself -- the values live in the request's context -- so one
+    instance serves every request."""
+    return ContextVarLogContext()
+
+
+EmbeddingProviderDep = Annotated[EmbeddingProvider, Depends(get_embedding_provider)]
+EmbeddingServiceDep = Annotated[EmbeddingService, Depends(get_embedding_service)]
+LLMProviderDep = Annotated[LLMProvider, Depends(get_llm_provider)]
+ClockDep = Annotated[Clock, Depends(get_clock)]
+LogContextDep = Annotated[LogContext, Depends(get_log_context)]
+
+
+# --- repositories (per request) -----------------------------------------------
+
 
 def get_agent_repository(session: SessionDep) -> AgentRepository:
     return SqlAlchemyAgentRepository(session)
@@ -82,153 +147,239 @@ BottleneckRepositoryDep = Annotated[
 ]
 
 
-# --- services ---------------------------------------------------------------
-
-@lru_cache
-def get_embedding_provider() -> SentenceTransformerEmbeddingProvider:
-    """One model instance per process: the weights are ~1 GB of RAM."""
-    return SentenceTransformerEmbeddingProvider()
-
-
-@lru_cache
-def get_embedding_service() -> EmbeddingService:
-    return EmbeddingService(get_embedding_provider())
-
-
-@lru_cache
-def get_llm_provider() -> GroqLLMProvider:
-    """One client per process, as with the embedding provider."""
-    return GroqLLMProvider()
+# --- services (per request) ---------------------------------------------------
 
 
 def get_call_routing_service(
-    phone_numbers: PhoneNumberRepositoryDep,
-    agents: AgentRepositoryDep,
+    phone_numbers: PhoneNumberRepositoryDep, agents: AgentRepositoryDep
 ) -> CallRoutingService:
     return CallRoutingService(phone_numbers, agents)
 
 
-EmbeddingProviderDep = Annotated[
-    EmbeddingProvider, Depends(get_embedding_provider)
-]
-EmbeddingServiceDep = Annotated[EmbeddingService, Depends(get_embedding_service)]
-LLMProviderDep = Annotated[GroqLLMProvider, Depends(get_llm_provider)]
-CallRoutingServiceDep = Annotated[
-    CallRoutingService, Depends(get_call_routing_service)
-]
+def get_locks(session: SessionDep) -> Locks:
+    return PostgresAdvisoryLocks(session)
 
 
-# --- use cases --------------------------------------------------------------
+LocksDep = Annotated[Locks, Depends(get_locks)]
 
-def get_search_knowledge_use_case(
+
+def get_agent_service(
+    agents: AgentRepositoryDep, clock: ClockDep, locks: LocksDep
+) -> AgentService:
+    return AgentService(agents, clock, locks)
+
+
+def get_phone_number_service(
+    phone_numbers: PhoneNumberRepositoryDep, clock: ClockDep
+) -> PhoneNumberService:
+    return PhoneNumberService(phone_numbers, clock)
+
+
+def get_knowledge_service(
     repository: KnowledgeRepositoryDep,
     embeddings: EmbeddingServiceDep,
-) -> SearchKnowledgeUseCase:
-    return SearchKnowledgeUseCase(repository, embeddings)
+    clock: ClockDep,
+) -> KnowledgeService:
+    return KnowledgeService(repository, embeddings, clock)
 
 
-def get_ingest_knowledge_use_case(
-    repository: KnowledgeRepositoryDep,
-    embeddings: EmbeddingServiceDep,
-) -> IngestKnowledgeUseCase:
-    return IngestKnowledgeUseCase(repository, embeddings)
-
-
-def get_search_call_history_use_case(
+def get_call_history_service(
     repository: CallRepositoryDep,
     embeddings: EmbeddingServiceDep,
-) -> SearchCallHistoryUseCase:
-    return SearchCallHistoryUseCase(repository, embeddings)
+    clock: ClockDep,
+) -> CallHistoryService:
+    return CallHistoryService(repository, embeddings, clock)
 
 
-def get_record_call_use_case(
-    repository: CallRepositoryDep,
-    embeddings: EmbeddingServiceDep,
-) -> RecordCallUseCase:
-    return RecordCallUseCase(repository, embeddings)
-
-
-def get_extract_bottlenecks_use_case(
+def get_resolved_case_service(
     repository: BottleneckRepositoryDep,
     embeddings: EmbeddingServiceDep,
     llm: LLMProviderDep,
-) -> ExtractBottlenecksUseCase:
-    return ExtractBottlenecksUseCase(repository, embeddings, llm)
+    clock: ClockDep,
+) -> ResolvedCaseService:
+    return ResolvedCaseService(repository, embeddings, llm, clock)
 
 
-def get_search_resolved_cases_use_case(
-    repository: BottleneckRepositoryDep,
-    embeddings: EmbeddingServiceDep,
-) -> SearchResolvedCasesUseCase:
-    return SearchResolvedCasesUseCase(repository, embeddings)
-
-
-def get_list_agent_bottlenecks_use_case(
-    repository: BottleneckRepositoryDep,
-) -> ListAgentBottlenecksUseCase:
-    return ListAgentBottlenecksUseCase(repository)
-
-
-def get_list_business_bottlenecks_use_case(
-    repository: BottleneckRepositoryDep,
-) -> ListBusinessBottlenecksUseCase:
-    return ListBusinessBottlenecksUseCase(repository)
-
-
-SearchCallHistoryUseCaseDep = Annotated[
-    SearchCallHistoryUseCase, Depends(get_search_call_history_use_case)
-]
-RecordCallUseCaseDep = Annotated[
-    RecordCallUseCase, Depends(get_record_call_use_case)
-]
-SearchKnowledgeUseCaseDep = Annotated[
-    SearchKnowledgeUseCase, Depends(get_search_knowledge_use_case)
-]
-IngestKnowledgeUseCaseDep = Annotated[
-    IngestKnowledgeUseCase, Depends(get_ingest_knowledge_use_case)
-]
-ExtractBottlenecksUseCaseDep = Annotated[
-    ExtractBottlenecksUseCase, Depends(get_extract_bottlenecks_use_case)
-]
-SearchResolvedCasesUseCaseDep = Annotated[
-    SearchResolvedCasesUseCase, Depends(get_search_resolved_cases_use_case)
-]
-ListAgentBottlenecksUseCaseDep = Annotated[
-    ListAgentBottlenecksUseCase, Depends(get_list_agent_bottlenecks_use_case)
-]
-# Nothing consumes this yet -- bottlenecks are tool- and CLI-only -- but the
-# asymmetry is the kind of thing that gets missed when an endpoint arrives.
-ListBusinessBottlenecksUseCaseDep = Annotated[
-    ListBusinessBottlenecksUseCase, Depends(get_list_business_bottlenecks_use_case)
+CallRoutingServiceDep = Annotated[CallRoutingService, Depends(get_call_routing_service)]
+AgentServiceDep = Annotated[AgentService, Depends(get_agent_service)]
+PhoneNumberServiceDep = Annotated[PhoneNumberService, Depends(get_phone_number_service)]
+KnowledgeServiceDep = Annotated[KnowledgeService, Depends(get_knowledge_service)]
+CallHistoryServiceDep = Annotated[CallHistoryService, Depends(get_call_history_service)]
+ResolvedCaseServiceDep = Annotated[
+    ResolvedCaseService, Depends(get_resolved_case_service)
 ]
 
 
-# --- tools ------------------------------------------------------------------
+# --- tools --------------------------------------------------------------------
+
+
+def _tools(
+    knowledge: KnowledgeService,
+    call_history: CallHistoryService,
+    resolved_cases: ResolvedCaseService,
+    limit: int = 3,
+) -> list[Tool]:
+    return [
+        SearchKnowledgeTool(knowledge, limit=limit),
+        SearchCallHistoryTool(call_history, limit=limit),
+        SearchResolvedCasesTool(resolved_cases, limit=limit),
+    ]
+
 
 def get_tool_registry(
-    knowledge: SearchKnowledgeUseCaseDep,
-    call_history: SearchCallHistoryUseCaseDep,
-    resolved_cases: SearchResolvedCasesUseCaseDep,
+    knowledge: KnowledgeServiceDep,
+    call_history: CallHistoryServiceDep,
+    resolved_cases: ResolvedCaseServiceDep,
 ) -> ToolRegistry:
-    return ToolRegistry(
-        [
-            SearchKnowledgeTool(knowledge),
-            SearchCallHistoryTool(call_history),
-            SearchResolvedCasesTool(resolved_cases),
-        ]
-    )
+    # Metered here, at assembly, so every tool Vapi can reach is measured
+    # and no tool has to remember to measure itself.
+    tools = _tools(knowledge, call_history, resolved_cases)
+    return ToolRegistry(MeteredTool(tool) for tool in tools)
 
 
 ToolRegistryDep = Annotated[ToolRegistry, Depends(get_tool_registry)]
 
 
+# --- use cases (per request) --------------------------------------------------
+
+
 def get_handle_tool_calls_use_case(
     tools: ToolRegistryDep,
     call_routing: CallRoutingServiceDep,
+    log_context: LogContextDep,
 ) -> HandleToolCallsUseCase:
-    return HandleToolCallsUseCase(tools, call_routing)
+    return HandleToolCallsUseCase(
+        tools,
+        call_routing,
+        tool_timeout_seconds=settings.tool_timeout_seconds,
+        log_context=log_context,
+    )
+
+
+def get_record_end_of_call_use_case(
+    call_routing: CallRoutingServiceDep,
+    call_history: CallHistoryServiceDep,
+    resolved_cases: ResolvedCaseServiceDep,
+    log_context: LogContextDep,
+) -> RecordEndOfCallUseCase:
+    return RecordEndOfCallUseCase(
+        call_routing,
+        call_history,
+        resolved_cases,
+        extraction_enabled=settings.bottleneck_extraction_enabled,
+        log_context=log_context,
+    )
 
 
 HandleToolCallsUseCaseDep = Annotated[
     HandleToolCallsUseCase, Depends(get_handle_tool_calls_use_case)
 ]
+RecordEndOfCallUseCaseDep = Annotated[
+    RecordEndOfCallUseCase, Depends(get_record_end_of_call_use_case)
+]
+
+
+# --- CLI composition ----------------------------------------------------------
+# The CLIs own their session and have no request to scope logs to, so they
+# get the same services over SQL repositories, without the log context and
+# without the Prometheus wrappers (a short-lived process is never scraped).
+
+
+@dataclass(frozen=True, slots=True)
+class _Services:
+    call_routing: CallRoutingService
+    agents: AgentService
+    phone_numbers: PhoneNumberService
+    knowledge: KnowledgeService
+    call_history: CallHistoryService
+    resolved_cases: ResolvedCaseService
+
+
+def _services(session: AsyncSession) -> _Services:
+    agents = SqlAlchemyAgentRepository(session)
+    phone_numbers = SqlAlchemyPhoneNumberRepository(session)
+    embeddings = get_embedding_service()
+    clock = get_clock()
+    return _Services(
+        call_routing=CallRoutingService(phone_numbers, agents),
+        agents=AgentService(agents, clock, PostgresAdvisoryLocks(session)),
+        phone_numbers=PhoneNumberService(phone_numbers, clock),
+        knowledge=KnowledgeService(
+            SqlAlchemyKnowledgeRepository(session), embeddings, clock
+        ),
+        call_history=CallHistoryService(
+            SqlAlchemyCallRepository(session), embeddings, clock
+        ),
+        resolved_cases=ResolvedCaseService(
+            SqlAlchemyBottleneckRepository(session),
+            embeddings,
+            get_llm_provider(),
+            clock,
+        ),
+    )
+
+
+def build_register_agent(session: AsyncSession) -> RegisterAgentUseCase:
+    services = _services(session)
+    return RegisterAgentUseCase(services.agents, services.phone_numbers)
+
+
+def build_resolve_agent_by_number(
+    session: AsyncSession,
+) -> ResolveAgentByNumberUseCase:
+    services = _services(session)
+    return ResolveAgentByNumberUseCase(services.call_routing, services.agents)
+
+
+def build_ingest_knowledge(session: AsyncSession) -> IngestKnowledgeUseCase:
+    return IngestKnowledgeUseCase(_services(session).knowledge)
+
+
+def build_search_knowledge(session: AsyncSession) -> SearchKnowledgeUseCase:
+    return SearchKnowledgeUseCase(_services(session).knowledge)
+
+
+def build_calibrate_knowledge_floor(
+    session: AsyncSession,
+) -> CalibrateKnowledgeFloorUseCase:
+    services = _services(session)
+    return CalibrateKnowledgeFloorUseCase(services.call_routing, services.knowledge)
+
+
+def build_list_agent_bottlenecks(
+    session: AsyncSession,
+) -> ListAgentBottlenecksUseCase:
+    return ListAgentBottlenecksUseCase(_services(session).resolved_cases)
+
+
+def build_list_business_bottlenecks(
+    session: AsyncSession,
+) -> ListBusinessBottlenecksUseCase:
+    return ListBusinessBottlenecksUseCase(_services(session).resolved_cases)
+
+
+def build_handle_tool_calls(
+    session: AsyncSession, tool_limit: int = 3
+) -> HandleToolCallsUseCase:
+    services = _services(session)
+    tools = _tools(
+        services.knowledge,
+        services.call_history,
+        services.resolved_cases,
+        limit=tool_limit,
+    )
+    return HandleToolCallsUseCase(
+        ToolRegistry(tools),
+        services.call_routing,
+        tool_timeout_seconds=settings.tool_timeout_seconds,
+    )
+
+
+def build_record_end_of_call(session: AsyncSession) -> RecordEndOfCallUseCase:
+    services = _services(session)
+    return RecordEndOfCallUseCase(
+        services.call_routing,
+        services.call_history,
+        services.resolved_cases,
+        extraction_enabled=settings.bottleneck_extraction_enabled,
+    )

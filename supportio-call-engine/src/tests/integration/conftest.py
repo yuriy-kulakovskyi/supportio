@@ -15,10 +15,12 @@ from alembic.config import Config
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from config import settings
+from src.config import settings
 
 PGVECTOR_IMAGE = "pgvector/pgvector:pg17"
-ALEMBIC_INI = Path(__file__).resolve().parents[3] / "alembic.ini"
+ALEMBIC_INI = (
+    Path(__file__).resolve().parents[4] / "infrastructure" / "tools" / "alembic.ini"
+)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

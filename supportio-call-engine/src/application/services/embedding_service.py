@@ -1,6 +1,6 @@
 """Application-level embedding operations.
 
-Delegates to an `EmbeddingProvider` port, so the use cases never depend on
+Delegates to an `EmbeddingProvider` port, so the other services never depend on
 a particular embedding backend.
 """
 

@@ -6,7 +6,7 @@ from sqlalchemy import ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from config import settings
+from src.config import settings
 from src.infrastructure.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ class KnowledgeModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         nullable=False,
         index=True,
     )
-    agent: Mapped["AgentModel"] = relationship(back_populates="knowledge")
+    agent: Mapped[AgentModel] = relationship(back_populates="knowledge")
 
     title: Mapped[str | None] = mapped_column(String(512))
     content: Mapped[str] = mapped_column(Text, nullable=False)

@@ -27,9 +27,10 @@ class UUIDPrimaryKeyMixin:
 
 
 class TimestampMixin:
+    # No default: the use case that creates the entity sets it from its Clock.
+    # A database default would silently paper over a caller that forgot to.
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        server_default=func.now(),
         nullable=False,
     )
     updated_at: Mapped[datetime] = mapped_column(

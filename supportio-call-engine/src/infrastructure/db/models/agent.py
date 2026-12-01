@@ -33,17 +33,15 @@ class AgentModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     voice: Mapped[str | None] = mapped_column(String(128))
     language: Mapped[str] = mapped_column(String(16), nullable=False, default="en")
 
-    max_call_duration: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=600
-    )
+    max_call_duration: Mapped[int] = mapped_column(Integer, nullable=False, default=600)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     # numbers survive agent deletion (FK is ON DELETE SET NULL)
-    phone_numbers: Mapped[list["PhoneNumberModel"]] = relationship(
+    phone_numbers: Mapped[list[PhoneNumberModel]] = relationship(
         back_populates="agent",
         passive_deletes=True,
     )
-    knowledge: Mapped[list["KnowledgeModel"]] = relationship(
+    knowledge: Mapped[list[KnowledgeModel]] = relationship(
         back_populates="agent",
         cascade="all, delete-orphan",
         passive_deletes=True,

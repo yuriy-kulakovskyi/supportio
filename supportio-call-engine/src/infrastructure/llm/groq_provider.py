@@ -1,6 +1,6 @@
 """Groq adapter for the `LLMProvider` port.
 
-The only place the Groq SDK is allowed on the server side: use cases talk to
+The only place the Groq SDK is allowed on the server side: services talk to
 the port, so swapping provider is an infrastructure change and nothing more.
 
 The client is built on first use rather than at import, so importing this
@@ -10,8 +10,8 @@ API key or opens a connection.
 
 from groq import AsyncGroq
 
-from config import Settings, settings
 from src.application.ports.llm_provider import LLMProvider
+from src.config import Settings, settings
 
 
 class GroqLLMProvider(LLMProvider):
@@ -29,7 +29,7 @@ class GroqLLMProvider(LLMProvider):
 
         `src.cli.chat` holds a whole tool-calling conversation, which is more
         than `complete_json` can express -- but it has no business owning a
-        second client or reading the API key itself. Use cases must stay on
+        second client or reading the API key itself. Services must stay on
         the port; this is for adapters and CLIs only.
         """
         return self._get_client()
@@ -52,5 +52,11 @@ class GroqLLMProvider(LLMProvider):
 
     def _get_client(self) -> AsyncGroq:
         if self._client is None:
-            self._client = AsyncGroq(api_key=self._settings.groq_api_key)
+            # The SDK's own default waits minutes and retries twice; a stuck
+            # completion must fail fast enough for the caller to recover.
+            self._client = AsyncGroq(
+                api_key=self._settings.groq_api_key,
+                timeout=self._settings.llm_timeout_seconds,
+                max_retries=1,
+            )
         return self._client
