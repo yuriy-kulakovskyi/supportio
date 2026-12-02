@@ -16,6 +16,7 @@ from src.application.use_cases.record_end_of_call import (
     STATUS_IGNORED,
     RecordEndOfCallUseCase,
 )
+from src.controllers.vapi.auth import AuthenticatedWebhook
 from src.controllers.vapi.mapping import (
     to_end_of_call_command,
     to_end_of_call_response,
@@ -40,7 +41,8 @@ from src.infrastructure.metrics.metrics import WEBHOOK_STATUS_OK
 router = APIRouter(prefix="/vapi", tags=["vapi"])
 
 
-@router.post("/webhook")
+# Authenticated before the body is handled at all; see `auth.py`.
+@router.post("/webhook", dependencies=[AuthenticatedWebhook])
 async def handle_vapi_webhook(
     payload: VapiWebhookPayload,
     handle_tool_calls: HandleToolCallsUseCaseDep,

@@ -20,6 +20,7 @@ from src.application.ports.log_context import LogContext
 from src.application.services.agent_service import AgentService
 from src.application.services.call_history_service import CallHistoryService
 from src.application.services.call_routing_service import CallRoutingService
+from src.application.services.caller_profile_service import CallerProfileService
 from src.application.services.embedding_service import EmbeddingService
 from src.application.services.knowledge_service import KnowledgeService
 from src.application.services.phone_number_service import PhoneNumberService
@@ -29,6 +30,9 @@ from src.application.tools.registry import ToolRegistry
 from src.application.tools.search_call_history_tool import SearchCallHistoryTool
 from src.application.tools.search_knowledge_tool import SearchKnowledgeTool
 from src.application.tools.search_resolved_cases_tool import SearchResolvedCasesTool
+from src.application.use_cases.authenticate_webhook import (
+    AuthenticateWebhookUseCase,
+)
 from src.application.use_cases.calibrate_knowledge_floor import (
     CalibrateKnowledgeFloorUseCase,
 )
@@ -51,6 +55,7 @@ from src.infrastructure.clock import SystemClock
 from src.infrastructure.db.repositories import (
     SqlAlchemyAgentRepository,
     SqlAlchemyBottleneckRepository,
+    SqlAlchemyCallerProfileRepository,
     SqlAlchemyCallRepository,
     SqlAlchemyKnowledgeRepository,
     SqlAlchemyPhoneNumberRepository,
@@ -64,6 +69,9 @@ from src.infrastructure.metered import MeteredEmbeddingProvider, MeteredTool
 from src.infrastructure.repositories.agent_repository import AgentRepository
 from src.infrastructure.repositories.bottleneck_repository import BottleneckRepository
 from src.infrastructure.repositories.call_repository import CallRepository
+from src.infrastructure.repositories.caller_profile_repository import (
+    CallerProfileRepository,
+)
 from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
 from src.infrastructure.repositories.phone_number_repository import (
     PhoneNumberRepository,
@@ -134,6 +142,10 @@ def get_bottleneck_repository(session: SessionDep) -> BottleneckRepository:
     return SqlAlchemyBottleneckRepository(session)
 
 
+def get_caller_profile_repository(session: SessionDep) -> CallerProfileRepository:
+    return SqlAlchemyCallerProfileRepository(session)
+
+
 AgentRepositoryDep = Annotated[AgentRepository, Depends(get_agent_repository)]
 PhoneNumberRepositoryDep = Annotated[
     PhoneNumberRepository, Depends(get_phone_number_repository)
@@ -144,6 +156,9 @@ KnowledgeRepositoryDep = Annotated[
 CallRepositoryDep = Annotated[CallRepository, Depends(get_call_repository)]
 BottleneckRepositoryDep = Annotated[
     BottleneckRepository, Depends(get_bottleneck_repository)
+]
+CallerProfileRepositoryDep = Annotated[
+    CallerProfileRepository, Depends(get_caller_profile_repository)
 ]
 
 
@@ -200,6 +215,12 @@ def get_resolved_case_service(
     return ResolvedCaseService(repository, embeddings, llm, clock)
 
 
+def get_caller_profile_service(
+    repository: CallerProfileRepositoryDep, llm: LLMProviderDep, clock: ClockDep
+) -> CallerProfileService:
+    return CallerProfileService(repository, llm, clock)
+
+
 CallRoutingServiceDep = Annotated[CallRoutingService, Depends(get_call_routing_service)]
 AgentServiceDep = Annotated[AgentService, Depends(get_agent_service)]
 PhoneNumberServiceDep = Annotated[PhoneNumberService, Depends(get_phone_number_service)]
@@ -207,6 +228,9 @@ KnowledgeServiceDep = Annotated[KnowledgeService, Depends(get_knowledge_service)
 CallHistoryServiceDep = Annotated[CallHistoryService, Depends(get_call_history_service)]
 ResolvedCaseServiceDep = Annotated[
     ResolvedCaseService, Depends(get_resolved_case_service)
+]
+CallerProfileServiceDep = Annotated[
+    CallerProfileService, Depends(get_caller_profile_service)
 ]
 
 
@@ -217,11 +241,12 @@ def _tools(
     knowledge: KnowledgeService,
     call_history: CallHistoryService,
     resolved_cases: ResolvedCaseService,
+    caller_profiles: CallerProfileService,
     limit: int = 3,
 ) -> list[Tool]:
     return [
         SearchKnowledgeTool(knowledge, limit=limit),
-        SearchCallHistoryTool(call_history, limit=limit),
+        SearchCallHistoryTool(call_history, caller_profiles),
         SearchResolvedCasesTool(resolved_cases, limit=limit),
     ]
 
@@ -230,10 +255,11 @@ def get_tool_registry(
     knowledge: KnowledgeServiceDep,
     call_history: CallHistoryServiceDep,
     resolved_cases: ResolvedCaseServiceDep,
+    caller_profiles: CallerProfileServiceDep,
 ) -> ToolRegistry:
     # Metered here, at assembly, so every tool Vapi can reach is measured
     # and no tool has to remember to measure itself.
-    tools = _tools(knowledge, call_history, resolved_cases)
+    tools = _tools(knowledge, call_history, resolved_cases, caller_profiles)
     return ToolRegistry(MeteredTool(tool) for tool in tools)
 
 
@@ -260,17 +286,29 @@ def get_record_end_of_call_use_case(
     call_routing: CallRoutingServiceDep,
     call_history: CallHistoryServiceDep,
     resolved_cases: ResolvedCaseServiceDep,
+    caller_profiles: CallerProfileServiceDep,
     log_context: LogContextDep,
 ) -> RecordEndOfCallUseCase:
     return RecordEndOfCallUseCase(
         call_routing,
         call_history,
         resolved_cases,
+        caller_profiles,
         extraction_enabled=settings.bottleneck_extraction_enabled,
+        caller_profile_enabled=settings.caller_profile_enabled,
         log_context=log_context,
     )
 
 
+def get_authenticate_webhook_use_case(
+    agents: AgentServiceDep,
+) -> AuthenticateWebhookUseCase:
+    return AuthenticateWebhookUseCase(agents, enabled=settings.webhook_auth_enabled)
+
+
+AuthenticateWebhookUseCaseDep = Annotated[
+    AuthenticateWebhookUseCase, Depends(get_authenticate_webhook_use_case)
+]
 HandleToolCallsUseCaseDep = Annotated[
     HandleToolCallsUseCase, Depends(get_handle_tool_calls_use_case)
 ]
@@ -293,6 +331,7 @@ class _Services:
     knowledge: KnowledgeService
     call_history: CallHistoryService
     resolved_cases: ResolvedCaseService
+    caller_profiles: CallerProfileService
 
 
 def _services(session: AsyncSession) -> _Services:
@@ -315,6 +354,9 @@ def _services(session: AsyncSession) -> _Services:
             embeddings,
             get_llm_provider(),
             clock,
+        ),
+        caller_profiles=CallerProfileService(
+            SqlAlchemyCallerProfileRepository(session), get_llm_provider(), clock
         ),
     )
 
@@ -366,6 +408,7 @@ def build_handle_tool_calls(
         services.knowledge,
         services.call_history,
         services.resolved_cases,
+        services.caller_profiles,
         limit=tool_limit,
     )
     return HandleToolCallsUseCase(
@@ -381,5 +424,7 @@ def build_record_end_of_call(session: AsyncSession) -> RecordEndOfCallUseCase:
         services.call_routing,
         services.call_history,
         services.resolved_cases,
+        services.caller_profiles,
         extraction_enabled=settings.bottleneck_extraction_enabled,
+        caller_profile_enabled=settings.caller_profile_enabled,
     )

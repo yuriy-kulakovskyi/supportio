@@ -1,4 +1,7 @@
-"""Load a text file into an agent's knowledge base.
+"""Load a text file into the knowledge base an agent answers from.
+
+The chunks belong to the agent's business, so every agent of that business
+answers from them. An agent without a business gets them to itself.
 
 The file is split on blank lines; each paragraph becomes one chunk, and
 paragraphs longer than --max-chars are split further on sentence ends.
@@ -7,7 +10,8 @@ paragraphs longer than --max-chars are split further on sentence ends.
         --number +380671234567 \
         --file faq.md
 
-Re-running appends: pass --replace to clear the agent's existing chunks first.
+Re-running appends: pass --replace to swap out what is there instead -- the
+whole business's knowledge, or the agent's own when it has no business.
 """
 
 import argparse
@@ -67,7 +71,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--replace",
         action="store_true",
-        help="Delete the agent's existing knowledge first",
+        help="Replace the business's knowledge (the agent's own without one)",
     )
     return parser.parse_args()
 
@@ -102,6 +106,7 @@ async def main() -> None:
                     "Run src.cli.register_agent first."
                 ) from None
             agent_id = resolved.agent.id
+            business_id = resolved.business_id
 
             provider = get_embedding_provider()
             print(f"loading {provider.model} ...")
@@ -111,6 +116,7 @@ async def main() -> None:
             stored = await build_ingest_knowledge(session).execute(
                 IngestKnowledgeCommand(
                     agent_id=agent_id,
+                    business_id=business_id,
                     chunks=chunks,
                     title=args.title or args.file.stem,
                     source=str(args.file),
@@ -119,7 +125,8 @@ async def main() -> None:
             )
             await session.commit()
 
-        print(f"stored {len(stored)} chunks for agent {agent_id}")
+        owner = f"business {business_id}" if business_id else f"agent {agent_id}"
+        print(f"stored {len(stored)} chunks for {owner}")
         for chunk in stored[:3]:
             print(f"  [{chunk.chunk_index}] {chunk.content[:70]}")
         if len(stored) > 3:

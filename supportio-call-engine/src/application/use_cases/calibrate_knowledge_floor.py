@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from src.application.services.call_routing_service import CallRoutingService
 from src.application.services.knowledge_service import KnowledgeService
+from src.domain.errors.routing import BusinessNotAssignedError
 from src.domain.value_objects.phone import E164Number
 
 
@@ -36,10 +37,20 @@ class CalibrateKnowledgeFloorUseCase:
 
     async def execute(self, query: CalibrateKnowledgeFloorQuery) -> CalibrationScores:
         agent_id = await self._call_routing.resolve_agent_id(query.number)
+        # Scored over exactly what a live call of this agent searches.
+        try:
+            business_id = await self._call_routing.resolve_business_id(agent_id)
+        except BusinessNotAssignedError:
+            business_id = None
 
         async def score(questions: list[str]) -> list[tuple[str, float]]:
             return [
-                (q, await self._knowledge.top_similarity(agent_id, q))
+                (
+                    q,
+                    await self._knowledge.top_similarity(
+                        agent_id=agent_id, business_id=business_id, query=q
+                    ),
+                )
                 for q in questions
             ]
 

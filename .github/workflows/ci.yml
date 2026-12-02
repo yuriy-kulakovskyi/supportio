@@ -75,7 +75,6 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/ci
       GROQ_API_KEY: ci-dummy-groq-key
-      VAPI_API_KEY: ci-dummy-vapi-key
       EMBEDDING_MODEL: ci-dummy-embedding-model
       # Matches the fake embedding provider the tests use.
       EMBEDDING_DIM: "3"

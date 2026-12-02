@@ -29,6 +29,11 @@ READINESS_DB_TIMEOUT_SECONDS = 2.0
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if not settings.webhook_auth_enabled:
+        logger.warning(
+            "WEBHOOK_AUTH_ENABLED is off: /vapi/webhook accepts calls without "
+            "a secret. Local development only."
+        )
     # Load the embedding model before serving: the first caller should not
     # pay the several seconds it takes to read the weights off disk.
     provider = get_embedding_provider()

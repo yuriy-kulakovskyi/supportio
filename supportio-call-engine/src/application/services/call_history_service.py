@@ -14,6 +14,12 @@ from src.infrastructure.repositories.call_repository import CallRepository
 # retrieve wrongly. The risk here is missing a real memory, not inventing one.
 DEFAULT_MIN_SIMILARITY = 0.75
 
+# Always recalled, whatever the question. "Do you remember me?" is about the
+# caller's latest calls, not about whichever summary happens to talk about
+# remembering -- similarity alone ranks a failed "I can't recall that" call
+# above the one that actually holds the answer.
+DEFAULT_RECENT_CALLS = 2
+
 
 class CallHistoryService:
     def __init__(
@@ -79,3 +85,43 @@ class CallHistoryService:
             agent_id, caller_number, query_embedding, limit=limit
         )
         return [m for m in matches if m.similarity >= min_similarity]
+
+    async def recall(
+        self,
+        agent_id: uuid.UUID,
+        caller_number: E164Number,
+        query: str,
+        *,
+        limit: int = 3,
+        recent: int = DEFAULT_RECENT_CALLS,
+        min_similarity: float = DEFAULT_MIN_SIMILARITY,
+    ) -> list[Call]:
+        """This caller's latest calls plus the ones about `query`, newest first.
+
+        Each call appears once. Calls with nothing worth remembering are left
+        out; a blank `query` returns the latest calls alone.
+        """
+        latest = await self._repository.list_recent_for_caller(
+            agent_id, caller_number, limit=recent
+        )
+        related = (
+            [
+                match.call
+                for match in await self.search(
+                    agent_id,
+                    caller_number,
+                    query,
+                    limit=limit,
+                    min_similarity=min_similarity,
+                )
+            ]
+            if query.strip()
+            else []
+        )
+
+        unique = {call.id: call for call in [*latest, *related] if call.memory_text}
+        return sorted(
+            unique.values(),
+            key=lambda call: call.ended_at or call.created_at,
+            reverse=True,
+        )

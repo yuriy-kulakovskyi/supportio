@@ -1,17 +1,20 @@
 """Use case: persist a finished call, then learn from it.
 
 Runs once per end-of-call report. The call row comes first and must
-survive whatever the learning step does: extraction is only attempted once
-the call is saved, and a failure there is logged, never raised.
+survive whatever the learning steps do: resolved cases and the caller's
+profile are only learned once the call is saved, and a failure in either is
+logged, never raised.
 """
 
 import logging
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from src.application.ports.log_context import LogContext, NullLogContext
 from src.application.services.call_history_service import CallHistoryService
 from src.application.services.call_routing_service import CallRoutingService
+from src.application.services.caller_profile_service import CallerProfileService
 from src.application.services.resolved_case_service import ResolvedCaseService
 from src.domain.entities.bottleneck import Bottleneck
 from src.domain.entities.call import Call
@@ -40,6 +43,9 @@ class RecordEndOfCallCommand:
     summary: str | None = None
     started_at: datetime | None = None
     ended_at: datetime | None = None
+    # Vapi's code for why the call ended. Logged only: it says why a caller
+    # was cut off, which the transcript alone cannot.
+    ended_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +59,19 @@ class EndOfCallOutcome:
     learned: tuple[Bottleneck, ...] = ()
     # Why extraction failed, when it did. The call is stored regardless.
     extraction_error: str | None = None
+    # True when this call taught something new about the caller, e.g. a name.
+    caller_profile_updated: bool = False
+
+
+# Vapi's reasons are short kebab-case codes. Anything else is not trusted
+# into a log line verbatim: it is reported as unknown.
+_ENDED_REASON = re.compile(r"^[a-z0-9][a-z0-9.-]{0,79}$")
+
+
+def _ended_reason_label(raw: str | None) -> str:
+    if raw is None:
+        return "-"
+    return raw if _ENDED_REASON.match(raw) else "unrecognised"
 
 
 class RecordEndOfCallUseCase:
@@ -61,14 +80,18 @@ class RecordEndOfCallUseCase:
         call_routing: CallRoutingService,
         call_history: CallHistoryService,
         resolved_cases: ResolvedCaseService,
+        caller_profiles: CallerProfileService,
         *,
         extraction_enabled: bool = True,
+        caller_profile_enabled: bool = True,
         log_context: LogContext | None = None,
     ) -> None:
         self._call_routing = call_routing
         self._call_history = call_history
         self._resolved_cases = resolved_cases
+        self._caller_profiles = caller_profiles
         self._extraction_enabled = extraction_enabled
+        self._caller_profile_enabled = caller_profile_enabled
         self._log_context = log_context or NullLogContext()
 
     async def execute(self, command: RecordEndOfCallCommand) -> EndOfCallOutcome:
@@ -114,7 +137,12 @@ class RecordEndOfCallUseCase:
                 "Call %s stored without embedding (no text or no caller id)",
                 vapi_call_id,
             )
-        logger.info("Recorded call %s (recallable=%s)", call.id, call.is_recallable())
+        logger.info(
+            "Recorded call %s (recallable=%s, ended=%s)",
+            call.id,
+            call.is_recallable(),
+            _ended_reason_label(command.ended_reason),
+        )
 
         # TODO: publish call event to event bus with transcript, participants,
         # duration, and other metadata for other microservices to consume.
@@ -122,10 +150,38 @@ class RecordEndOfCallUseCase:
         # ended_at}
 
         # Learn from the call only once it is safely flushed. The order matters:
-        # extraction must never be able to cost us the call row.
-        if not self._extraction_enabled:
-            return EndOfCallOutcome(STATUS_RECORDED, call=call)
-        return await self._learn(call, command)
+        # learning must never be able to cost us the call row.
+        outcome = (
+            await self._learn(call, command)
+            if self._extraction_enabled
+            else EndOfCallOutcome(STATUS_RECORDED, call=call)
+        )
+        if self._caller_profile_enabled:
+            outcome = replace(
+                outcome, caller_profile_updated=await self._learn_caller(call)
+            )
+        return outcome
+
+    async def _learn_caller(self, call: Call) -> bool:
+        """Update what is known about the caller; True when anything changed."""
+        if call.caller_number is None:
+            return False
+        try:
+            profile = await self._caller_profiles.learn_from_call(
+                agent_id=call.agent_id,
+                caller_number=call.caller_number,
+                transcript=call.transcript,
+            )
+        except Exception:
+            # The call itself is already flushed and must survive this; the
+            # profile write has a SAVEPOINT of its own.
+            logger.exception("Caller profile learning failed for call %s", call.id)
+            return False
+        if profile is None:
+            return False
+        # That it changed, never the name itself: it is personal data.
+        logger.info("Updated the caller profile from call %s", call.id)
+        return True
 
     async def _learn(
         self, call: Call, command: RecordEndOfCallCommand

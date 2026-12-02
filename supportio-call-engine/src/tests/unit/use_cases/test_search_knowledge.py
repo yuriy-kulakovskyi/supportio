@@ -25,7 +25,9 @@ async def search(chunks: list[Knowledge], agent_id: uuid.UUID) -> list[str]:
         knowledge_service(FakeKnowledgeRepository(chunks))
     )
     matches = await use_case.execute(
-        SearchKnowledgeQuery(agent_id=agent_id, query="how long does a refund take")
+        SearchKnowledgeQuery(
+            agent_id=agent_id, business_id=None, query="how long does a refund take"
+        )
     )
     return [m.knowledge.content for m in matches]
 

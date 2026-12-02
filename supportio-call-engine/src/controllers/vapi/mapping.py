@@ -19,6 +19,13 @@ def vapi_call_id(message: VapiMessage) -> str | None:
     return message.call.id if message.call else None
 
 
+def assistant_id(message: VapiMessage) -> str | None:
+    """The assistant the call is for, which Vapi reports in either of two places."""
+    if message.assistant and message.assistant.id:
+        return message.assistant.id
+    return message.call.assistantId if message.call else None
+
+
 def _dialled_number(message: VapiMessage) -> str | None:
     """The agent-side number, which Vapi reports in either of two places."""
     call_number = message.call.phoneNumber if message.call else None
@@ -97,6 +104,7 @@ def to_end_of_call_command(message: VapiMessage) -> RecordEndOfCallCommand:
         summary=summary,
         started_at=message.startedAt,
         ended_at=message.endedAt,
+        ended_reason=message.endedReason,
     )
 
 

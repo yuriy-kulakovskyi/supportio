@@ -1,13 +1,18 @@
 import uuid
 
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.domain.entities.bottleneck import Bottleneck, BottleneckMatch
+from src.domain.entities.bottleneck import (
+    SOURCE_BUSINESS,
+    Bottleneck,
+    BottleneckMatch,
+)
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.embedding import Embedding
 from src.infrastructure.db import mappers
 from src.infrastructure.db.models.bottleneck import BottleneckModel
+from src.infrastructure.db.scope import business_scope
 from src.infrastructure.repositories.bottleneck_repository import BottleneckRepository
 
 
@@ -44,6 +49,31 @@ class SqlAlchemyBottleneckRepository(BottleneckRepository):
                 delete(BottleneckModel).where(BottleneckModel.call_id == call_id)
             )
             return await self._write(bottlenecks)
+
+    async def replace_business_cases(
+        self, business_id: BusinessSlug, cases: list[Bottleneck]
+    ) -> list[Bottleneck]:
+        if not business_id:
+            # Same reason as `call_id` above: an empty business would quietly
+            # clear nothing instead of the rows it was meant to.
+            raise ValueError("business_id is required")
+        if any(
+            case.source != SOURCE_BUSINESS or case.business_id != business_id
+            for case in cases
+        ):
+            raise ValueError("every case must be this business's own")
+
+        # One savepoint, for the same reason as `replace_for_call`. Only the
+        # business's own rows are cleared: what its agents learned on calls
+        # is never touched by a new list from the business.
+        async with self._session.begin_nested():
+            await self._session.execute(
+                delete(BottleneckModel).where(
+                    BottleneckModel.business_id == str(business_id),
+                    BottleneckModel.source == SOURCE_BUSINESS,
+                )
+            )
+            return await self._write(cases)
 
     async def search(
         self,
@@ -121,23 +151,11 @@ class SqlAlchemyBottleneckRepository(BottleneckRepository):
 
     @staticmethod
     def _scope(business_id: BusinessSlug | None, agent_id: uuid.UUID):
-        """Which rows this agent may draw on.
-
-        A row with no business is shared with its own agent only; a row with a
-        business is shared with every agent of that business. There is no
-        global pool: an unknown business never widens the scope.
-        """
-        # Defence in depth: a falsy slug must never become `business_id = ''`,
-        # which would be a bucket shared by every unrelated agent.
-        business = str(business_id) if business_id else None
-        if not business:
-            return BottleneckModel.agent_id == agent_id
-        return or_(
-            BottleneckModel.business_id == business,
-            and_(
-                BottleneckModel.business_id.is_(None),
-                BottleneckModel.agent_id == agent_id,
-            ),
+        return business_scope(
+            BottleneckModel.business_id,
+            BottleneckModel.agent_id,
+            business_id,
+            agent_id,
         )
 
     async def _write(self, bottlenecks: list[Bottleneck]) -> list[Bottleneck]:

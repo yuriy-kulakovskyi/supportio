@@ -16,11 +16,17 @@ class BottleneckModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     __tablename__ = "bottlenecks"
 
-    agent_id: Mapped[uuid.UUID] = mapped_column(
+    # NULL for a case the business entered itself, which no agent learned.
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("agents.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
         index=True,
+    )
+    # 'call' (learned by an agent) or 'business' (entered by the business).
+    # Each kind is only ever replaced by its own source.
+    source: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="call", server_default="call"
     )
     # The sharing scope: agents of the SAME business learn from each other.
     # `agent_id` above stays as provenance -- which agent learned it.
@@ -68,6 +74,15 @@ class BottleneckModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "AND business_id = btrim(business_id) AND length(business_id) > 0)",
             # The 'ck' naming convention prefixes 'ck_bottlenecks_' itself.
             name="business_id_canonical",
+        ),
+        CheckConstraint("source IN ('call', 'business')", name="source_known"),
+        CheckConstraint(
+            "source <> 'business' OR business_id IS NOT NULL",
+            name="business_source_has_business",
+        ),
+        CheckConstraint(
+            "source <> 'call' OR agent_id IS NOT NULL",
+            name="call_source_has_agent",
         ),
     )
 

@@ -3,16 +3,26 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.embedding import Embedding
 
 
 @dataclass(slots=True)
 class Knowledge:
-    """One embedded chunk of an agent's knowledge base."""
+    """One embedded chunk of a knowledge base.
 
-    agent_id: uuid.UUID
+    Owned by the business when it has one, so every agent of that business
+    answers from it. A chunk without a business belongs to its agent alone.
+    At least one of the two is always set.
+    """
+
     content: str
     embedding: Embedding
+
+    business_id: BusinessSlug | None = None
+    # Who it was loaded for. Optional once a business owns it: the business
+    # knowledge outlives any one of its agents.
+    agent_id: uuid.UUID | None = None
 
     title: str | None = None
     source: str | None = None
@@ -24,6 +34,10 @@ class Knowledge:
     # defaulted here or by the database, so the caller decides the moment.
     created_at: datetime = field(kw_only=True)
     updated_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.business_id is None and self.agent_id is None:
+            raise ValueError("knowledge needs a business or an agent to belong to")
 
     @property
     def embedding_model(self) -> str:

@@ -11,7 +11,6 @@ import os
 TEST_ENV = {
     "DATABASE_URL": "postgresql+asyncpg://test:test@localhost:1/test",
     "GROQ_API_KEY": "test-groq-key",
-    "VAPI_API_KEY": "test-vapi-key",
     "EMBEDDING_MODEL": "fake-embedding-model",
     # Matches the fake embedding provider, so the vector columns that the
     # migrations create in the test database have the same width.

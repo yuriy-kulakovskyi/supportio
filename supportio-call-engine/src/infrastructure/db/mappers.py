@@ -3,6 +3,7 @@
 from src.domain.entities.agent import Agent
 from src.domain.entities.bottleneck import Bottleneck
 from src.domain.entities.call import Call
+from src.domain.entities.caller_profile import CallerProfile
 from src.domain.entities.knowledge import Knowledge
 from src.domain.entities.phone_number import PhoneNumber
 from src.domain.value_objects.business import BusinessSlug
@@ -11,8 +12,13 @@ from src.domain.value_objects.phone import E164Number
 from src.infrastructure.db.models.agent import AgentModel
 from src.infrastructure.db.models.bottleneck import BottleneckModel
 from src.infrastructure.db.models.call import CallModel
+from src.infrastructure.db.models.caller_profile import CallerProfileModel
 from src.infrastructure.db.models.knowledge import KnowledgeModel
 from src.infrastructure.db.models.phone_number import PhoneNumberModel
+
+
+def _business(raw: str | None) -> BusinessSlug | None:
+    return BusinessSlug.parse(raw) if raw else None
 
 
 def agent_to_entity(model: AgentModel) -> Agent:
@@ -21,9 +27,12 @@ def agent_to_entity(model: AgentModel) -> Agent:
         name=model.name,
         description=model.description,
         vapi_assistant_id=model.vapi_assistant_id,
-        business_id=(
-            BusinessSlug.parse(model.business_id) if model.business_id else None
-        ),
+        business_id=_business(model.business_id),
+        external_id=model.external_id,
+        source_updated_at=model.source_updated_at,
+        webhook_secret_hash=model.webhook_secret_hash,
+        previous_webhook_secret_hash=model.previous_webhook_secret_hash,
+        previous_secret_valid_until=model.previous_secret_valid_until,
         system_prompt=model.system_prompt,
         greeting=model.greeting,
         llm_model=model.llm_model,
@@ -44,6 +53,11 @@ def agent_to_model(entity: Agent) -> AgentModel:
         description=entity.description,
         vapi_assistant_id=entity.vapi_assistant_id,
         business_id=str(entity.business_id) if entity.business_id else None,
+        external_id=entity.external_id,
+        source_updated_at=entity.source_updated_at,
+        webhook_secret_hash=entity.webhook_secret_hash,
+        previous_webhook_secret_hash=entity.previous_webhook_secret_hash,
+        previous_secret_valid_until=entity.previous_secret_valid_until,
         system_prompt=entity.system_prompt,
         greeting=entity.greeting,
         llm_model=entity.llm_model,
@@ -87,6 +101,7 @@ def phone_number_to_model(entity: PhoneNumber) -> PhoneNumberModel:
 def knowledge_to_entity(model: KnowledgeModel) -> Knowledge:
     return Knowledge(
         id=model.id,
+        business_id=_business(model.business_id),
         agent_id=model.agent_id,
         content=model.content,
         embedding=Embedding.of(list(model.embedding), model.embedding_model),
@@ -102,6 +117,7 @@ def knowledge_to_entity(model: KnowledgeModel) -> Knowledge:
 def knowledge_to_model(entity: Knowledge) -> KnowledgeModel:
     return KnowledgeModel(
         id=entity.id,
+        business_id=str(entity.business_id) if entity.business_id else None,
         agent_id=entity.agent_id,
         content=entity.content,
         embedding=entity.embedding.as_list(),
@@ -157,9 +173,8 @@ def bottleneck_to_entity(model: BottleneckModel) -> Bottleneck:
     return Bottleneck(
         id=model.id,
         agent_id=model.agent_id,
-        business_id=(
-            BusinessSlug.parse(model.business_id) if model.business_id else None
-        ),
+        business_id=_business(model.business_id),
+        source=model.source,
         problem=model.problem,
         resolution=model.resolution,
         embedding=Embedding.of(list(model.embedding), model.embedding_model),
@@ -176,6 +191,7 @@ def bottleneck_to_model(entity: Bottleneck) -> BottleneckModel:
         id=entity.id,
         agent_id=entity.agent_id,
         business_id=str(entity.business_id) if entity.business_id else None,
+        source=entity.source,
         problem=entity.problem,
         resolution=entity.resolution,
         embedding=entity.embedding.as_list(),
@@ -185,5 +201,26 @@ def bottleneck_to_model(entity: Bottleneck) -> BottleneckModel:
         # A fresh dict: a plain JSONB column is not change-tracked, and the
         # entity's own dict must not end up aliased into the ORM row.
         extra=dict(entity.metadata),
+        created_at=entity.created_at,
+    )
+
+
+def caller_profile_to_entity(model: CallerProfileModel) -> CallerProfile:
+    return CallerProfile(
+        id=model.id,
+        agent_id=model.agent_id,
+        caller_number=E164Number(model.caller_number),
+        name=model.name,
+        created_at=model.created_at,
+        updated_at=model.updated_at,
+    )
+
+
+def caller_profile_to_model(entity: CallerProfile) -> CallerProfileModel:
+    return CallerProfileModel(
+        id=entity.id,
+        agent_id=entity.agent_id,
+        caller_number=str(entity.caller_number),
+        name=entity.name,
         created_at=entity.created_at,
     )

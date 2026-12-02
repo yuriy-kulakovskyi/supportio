@@ -30,6 +30,10 @@ NO_AGENT_ERROR = "No agent is assigned to this phone number."
 # A result, not an error: the assistant reads it out and carries on, where
 # an error tends to make it apologise or retry the same slow lookup.
 TOOL_TIMEOUT_FALLBACK = "I couldn't look that up right now."
+# What a failing tool reports instead of its exception: Vapi hands the error
+# to the model, and the model may read it out, so internal details (driver
+# messages, hostnames, SQL) must never get that far. The log keeps them.
+TOOL_ERROR_REPLY = "That lookup failed; carry on without it."
 DEFAULT_TOOL_TIMEOUT_SECONDS = 5.0
 
 
@@ -160,9 +164,9 @@ class HandleToolCallsUseCase:
                 self._tool_timeout,
             )
             return ToolCallOutcome(tool_call.call_id, result=TOOL_TIMEOUT_FALLBACK)
-        except Exception as exc:
+        except Exception:
             logger.exception("Tool %s failed", tool_call.tool_name)
-            return ToolCallOutcome(tool_call.call_id, error=str(exc))
+            return ToolCallOutcome(tool_call.call_id, error=TOOL_ERROR_REPLY)
 
         logger.info(
             "tool=%s agent=%s business=%s matched=%s",

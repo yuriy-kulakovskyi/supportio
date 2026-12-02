@@ -29,6 +29,12 @@ class SqlAlchemyAgentRepository(AgentRepository):
         )
         return mappers.agent_to_entity(model) if model else None
 
+    async def get_by_external_id(self, external_id: str) -> Agent | None:
+        model = await self._session.scalar(
+            select(AgentModel).where(AgentModel.external_id == external_id)
+        )
+        return mappers.agent_to_entity(model) if model else None
+
     async def list_active(self) -> list[Agent]:
         result = await self._session.scalars(
             select(AgentModel)

@@ -10,6 +10,7 @@ from src.tests.fakes.providers import (
 from src.tests.fakes.repositories import (
     FakeAgentRepository,
     FakeBottleneckRepository,
+    FakeCallerProfileRepository,
     FakeCallRepository,
     FakeKnowledgeRepository,
     FakePhoneNumberRepository,
@@ -21,6 +22,7 @@ __all__ = [
     "FakeAgentRepository",
     "FakeBottleneckRepository",
     "FakeCallRepository",
+    "FakeCallerProfileRepository",
     "FakeEmbeddingProvider",
     "FakeKnowledgeRepository",
     "FakeLLMProvider",

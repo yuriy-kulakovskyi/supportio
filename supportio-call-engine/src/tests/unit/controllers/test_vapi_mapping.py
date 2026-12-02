@@ -92,6 +92,7 @@ def test_end_of_call_prefers_the_nested_transcript_and_summary():
             summary="flat summary",
             startedAt=started.isoformat(),
             endedAt=ended.isoformat(),
+            endedReason="customer-ended-call",
         )
     )
 
@@ -102,6 +103,7 @@ def test_end_of_call_prefers_the_nested_transcript_and_summary():
         "nested summary",
     )
     assert (command.started_at, command.ended_at) == (started, ended)
+    assert command.ended_reason == "customer-ended-call"
 
 
 def test_end_of_call_falls_back_to_the_flat_spellings():

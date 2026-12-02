@@ -9,6 +9,7 @@ from src.application.services.knowledge_service import (
     KnowledgeService,
 )
 from src.domain.entities.knowledge import KnowledgeMatch
+from src.domain.value_objects.business import BusinessSlug
 
 __all__ = [
     "DEFAULT_MIN_SIMILARITY",
@@ -21,6 +22,9 @@ __all__ = [
 @dataclass(frozen=True, slots=True)
 class SearchKnowledgeQuery:
     agent_id: uuid.UUID
+    # Required, though None is legitimate: an agent without a business sees
+    # its own knowledge alone.
+    business_id: BusinessSlug | None
     query: str
     limit: int = 5
     min_similarity: float = DEFAULT_MIN_SIMILARITY
@@ -33,8 +37,9 @@ class SearchKnowledgeUseCase:
 
     async def execute(self, query: SearchKnowledgeQuery) -> list[KnowledgeMatch]:
         return await self._knowledge.search(
-            query.agent_id,
-            query.query,
+            agent_id=query.agent_id,
+            business_id=query.business_id,
+            query=query.query,
             limit=query.limit,
             min_similarity=query.min_similarity,
             relative_margin=query.relative_margin,

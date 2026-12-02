@@ -6,20 +6,31 @@ from typing import Any
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.embedding import Embedding
 
+# Where a resolved case came from. A call-learned case is replaced only by a
+# later extraction of the same call; a business-entered one only by the
+# business's next list of cases. Neither ever overwrites the other.
+SOURCE_CALL = "call"
+SOURCE_BUSINESS = "business"
+SOURCES = frozenset({SOURCE_CALL, SOURCE_BUSINESS})
+
 
 @dataclass(slots=True)
 class Bottleneck:
-    """A problem this agent resolved on a past call, kept so it can resolve it again."""
+    """A problem resolved before, kept so it can be resolved again."""
 
-    agent_id: uuid.UUID
     problem: str
     resolution: str
     embedding: Embedding
+
+    # The agent that learned it on a call; None for a case the business
+    # entered itself, which no single agent learned.
+    agent_id: uuid.UUID | None = None
 
     # Who this is shared with: every agent of that business. `agent_id` above
     # stays provenance. None means 'no business known', shared with its own
     # agent alone.
     business_id: BusinessSlug | None = None
+    source: str = SOURCE_CALL
 
     # The call it was learned from. Null once that call is gone: the learning
     # outlives the raw transcript.
@@ -32,6 +43,14 @@ class Bottleneck:
     # defaulted here or by the database, so the caller decides the moment.
     created_at: datetime = field(kw_only=True)
     updated_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.source not in SOURCES:
+            raise ValueError(f"unknown resolved-case source {self.source!r}")
+        if self.source == SOURCE_CALL and self.agent_id is None:
+            raise ValueError("a case learned on a call needs the agent that learned it")
+        if self.source == SOURCE_BUSINESS and self.business_id is None:
+            raise ValueError("a case entered by a business needs that business")
 
     @property
     def embedding_model(self) -> str:

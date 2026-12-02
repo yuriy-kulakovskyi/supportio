@@ -1,6 +1,6 @@
 """Use case: register a Vapi assistant and the phone number that routes to it."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from src.application.services.agent_service import AgentService
 from src.application.services.phone_number_service import PhoneNumberService
@@ -19,6 +19,10 @@ class RegisterAgentCommand:
     # None means "leave unchanged" on an agent that already exists.
     system_prompt: str | None = None
     business_id: BusinessSlug | None = None
+    external_id: str | None = None
+    # Raw; only its hash is stored. A new one starts a grace period for the
+    # one it replaces. Kept out of repr so it cannot reach a log line.
+    webhook_secret: str | None = field(default=None, repr=False)
 
 
 class RegisterAgentUseCase:
@@ -43,6 +47,8 @@ class RegisterAgentUseCase:
                 assistant_id=command.assistant_id,
                 system_prompt=command.system_prompt,
                 business_id=command.business_id,
+                external_id=command.external_id,
+                webhook_secret=command.webhook_secret,
             )
             phone_number = await self._phone_numbers.assign(
                 command.number, provider=command.provider, agent_id=agent.id

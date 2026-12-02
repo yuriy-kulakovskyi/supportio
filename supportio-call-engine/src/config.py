@@ -8,12 +8,18 @@ class Settings(BaseSettings):
     database_url: str
     embedding_model: str
     embedding_dim: int
-    vapi_api_key: str
 
     # Defaults on purpose: an existing .env must stay valid, and `settings` is
     # built at import time by the app, the CLIs and Alembic alike.
     llm_model: str = "openai/gpt-oss-120b"
     bottleneck_extraction_enabled: bool = True
+    # Learn stable facts about the caller (their name) at the end of a call.
+    # One more LLM call per call; off means call history alone.
+    caller_profile_enabled: bool = True
+
+    # Every webhook call must carry its assistant's secret. Switch off for
+    # local development only: the app warns at startup when it is.
+    webhook_auth_enabled: bool = True
 
     # Time limits. A live caller is waiting on the tool path, so a slow
     # dependency must degrade to a spoken fallback instead of dead air.
@@ -31,7 +37,9 @@ class Settings(BaseSettings):
     # reachable from outside and nothing in front of it filters these paths.
     expose_internal_endpoints: bool = True
 
-    model_config = SettingsConfigDict(env_file=".env")
+    # "ignore": a variable this service no longer reads, left behind in an
+    # existing .env, must not stop it from starting.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
 # The required fields come from the environment, which the type checker cannot see.

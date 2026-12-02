@@ -7,6 +7,9 @@ from src.infrastructure.db.repositories.bottleneck_repository import (
 from src.infrastructure.db.repositories.call_repository import (
     SqlAlchemyCallRepository,
 )
+from src.infrastructure.db.repositories.caller_profile_repository import (
+    SqlAlchemyCallerProfileRepository,
+)
 from src.infrastructure.db.repositories.knowledge_repository import (
     SqlAlchemyKnowledgeRepository,
 )
@@ -18,6 +21,7 @@ __all__ = [
     "SqlAlchemyAgentRepository",
     "SqlAlchemyBottleneckRepository",
     "SqlAlchemyCallRepository",
+    "SqlAlchemyCallerProfileRepository",
     "SqlAlchemyKnowledgeRepository",
     "SqlAlchemyPhoneNumberRepository",
 ]

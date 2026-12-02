@@ -27,8 +27,13 @@ class VapiCustomer(BaseModel):
     number: str | None = None
 
 
+class VapiAssistant(BaseModel):
+    id: str | None = None
+
+
 class VapiCall(BaseModel):
     id: str | None = None
+    assistantId: str | None = None
     phoneNumber: VapiPhoneNumber | None = None
     customer: VapiCustomer | None = None
 
@@ -47,6 +52,8 @@ class VapiMessage(BaseModel):
     call: VapiCall | None = None
     phoneNumber: VapiPhoneNumber | None = None
     customer: VapiCustomer | None = None
+    # Vapi names the assistant either here or as `call.assistantId`.
+    assistant: VapiAssistant | None = None
 
     # end-of-call-report. Vapi has moved these around between versions, so
     # both the nested and the flat spellings are accepted.
@@ -56,6 +63,8 @@ class VapiMessage(BaseModel):
     summary: str | None = None
     startedAt: datetime | None = None
     endedAt: datetime | None = None
+    # Why the call ended, e.g. "customer-ended-call" or "silence-timed-out".
+    endedReason: str | None = None
 
 
 class VapiWebhookPayload(BaseModel):

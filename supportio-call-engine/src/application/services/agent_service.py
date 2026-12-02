@@ -6,6 +6,13 @@ from contextlib import AbstractAsyncContextManager
 from src.application.ports.clock import Clock
 from src.application.ports.locks import Locks
 from src.domain.entities.agent import Agent
+from src.domain.errors.webhook_auth import (
+    AgentHasNoSecretError,
+    InactiveAgentError,
+    MissingWebhookSecretError,
+    UnknownAssistantError,
+    WebhookSecretMismatchError,
+)
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.phone import E164Number
 from src.infrastructure.repositories.agent_repository import AgentRepository
@@ -38,6 +45,26 @@ class AgentService:
     async def find_by_assistant_id(self, assistant_id: str) -> Agent | None:
         return await self._agents.get_by_vapi_assistant_id(assistant_id)
 
+    async def authenticate(self, assistant_id: str | None, secret: str | None) -> Agent:
+        """The agent behind `assistant_id`, if `secret` is one it accepts now.
+
+        Raises a `WebhookAuthenticationError` naming the first check that
+        failed, in a fixed order, so the reason logged is always the same for
+        the same request.
+        """
+        if not secret:
+            raise MissingWebhookSecretError()
+        agent = await self.find_by_assistant_id(assistant_id) if assistant_id else None
+        if agent is None:
+            raise UnknownAssistantError()
+        if not agent.is_active:
+            raise InactiveAgentError()
+        if agent.webhook_secret_hash is None:
+            raise AgentHasNoSecretError()
+        if not agent.accepts_webhook_secret(secret, self._clock.now()):
+            raise WebhookSecretMismatchError()
+        return agent
+
     async def save(self, agent: Agent) -> Agent:
         return await self._agents.save(agent)
 
@@ -48,11 +75,14 @@ class AgentService:
         assistant_id: str,
         system_prompt: str | None,
         business_id: BusinessSlug | None,
+        external_id: str | None = None,
+        webhook_secret: str | None = None,
     ) -> Agent:
         """Create the agent mirroring `assistant_id`, or update it; safe to re-run.
 
         On an existing agent only the registration fields change; see
-        `Agent.reregistered`.
+        `Agent.reregistered`. A new `webhook_secret` replaces the current one,
+        which stays valid for a grace period; None leaves it as it is.
         """
         existing = await self.find_by_assistant_id(assistant_id)
         if existing is None:
@@ -61,10 +91,16 @@ class AgentService:
                 vapi_assistant_id=assistant_id,
                 system_prompt=system_prompt or "",
                 business_id=business_id,
+                external_id=external_id,
                 created_at=self._clock.now(),
             )
         else:
             agent = existing.reregistered(
-                name=name, system_prompt=system_prompt, business_id=business_id
+                name=name,
+                system_prompt=system_prompt,
+                business_id=business_id,
+                external_id=external_id,
             )
+        if webhook_secret is not None:
+            agent.rotate_webhook_secret(webhook_secret, self._clock.now())
         return await self.save(agent)

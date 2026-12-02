@@ -7,8 +7,13 @@ thresholds in the use cases behave exactly as they do against pgvector.
 import uuid
 
 from src.domain.entities.agent import Agent
-from src.domain.entities.bottleneck import Bottleneck, BottleneckMatch
+from src.domain.entities.bottleneck import (
+    SOURCE_BUSINESS,
+    Bottleneck,
+    BottleneckMatch,
+)
 from src.domain.entities.call import Call, CallMatch
+from src.domain.entities.caller_profile import CallerProfile
 from src.domain.entities.knowledge import Knowledge, KnowledgeMatch
 from src.domain.entities.phone_number import PhoneNumber
 from src.domain.value_objects.business import BusinessSlug
@@ -17,6 +22,9 @@ from src.domain.value_objects.phone import E164Number
 from src.infrastructure.repositories.agent_repository import AgentRepository
 from src.infrastructure.repositories.bottleneck_repository import BottleneckRepository
 from src.infrastructure.repositories.call_repository import CallRepository
+from src.infrastructure.repositories.caller_profile_repository import (
+    CallerProfileRepository,
+)
 from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
 from src.infrastructure.repositories.phone_number_repository import (
     PhoneNumberRepository,
@@ -25,6 +33,22 @@ from src.infrastructure.repositories.phone_number_repository import (
 
 def _distance(a: Embedding, b: Embedding) -> float:
     return 1.0 - a.cosine_similarity(b)
+
+
+def in_business_scope(
+    row_business: BusinessSlug | None,
+    row_agent: uuid.UUID | None,
+    business_id: BusinessSlug | None,
+    agent_id: uuid.UUID,
+) -> bool:
+    """Same rule as the SQL `business_scope`: the whole business plus the
+    agent's own business-less rows when there is a business, otherwise the
+    agent's own rows alone."""
+    if business_id is None:
+        return row_agent == agent_id
+    return row_business == business_id or (
+        row_business is None and row_agent == agent_id
+    )
 
 
 class FakeAgentRepository(AgentRepository):
@@ -42,6 +66,11 @@ class FakeAgentRepository(AgentRepository):
         return next(
             (a for a in self.agents.values() if a.vapi_assistant_id == assistant_id),
             None,
+        )
+
+    async def get_by_external_id(self, external_id: str) -> Agent | None:
+        return next(
+            (a for a in self.agents.values() if a.external_id == external_id), None
         )
 
     async def list_active(self) -> list[Agent]:
@@ -94,18 +123,38 @@ class FakeKnowledgeRepository(KnowledgeRepository):
         return self.chunks.get(knowledge_id)
 
     async def search(
-        self, agent_id: uuid.UUID, query_embedding: Embedding, limit: int = 5
+        self,
+        *,
+        business_id: BusinessSlug | None,
+        agent_id: uuid.UUID,
+        query_embedding: Embedding,
+        limit: int = 5,
     ) -> list[KnowledgeMatch]:
         matches = [
             KnowledgeMatch(c, _distance(c.embedding, query_embedding))
             for c in self.chunks.values()
-            if c.agent_id == agent_id
+            if in_business_scope(c.business_id, c.agent_id, business_id, agent_id)
         ]
         matches.sort(key=lambda m: m.distance)
         return matches[:limit]
 
-    async def delete_for_agent(self, agent_id: uuid.UUID) -> None:
-        self.chunks = {k: c for k, c in self.chunks.items() if c.agent_id != agent_id}
+    async def replace_for_business(
+        self, business_id: BusinessSlug, chunks: list[Knowledge]
+    ) -> list[Knowledge]:
+        self.chunks = {
+            k: c for k, c in self.chunks.items() if c.business_id != business_id
+        }
+        return await self.save_many(chunks)
+
+    async def replace_for_agent(
+        self, agent_id: uuid.UUID, chunks: list[Knowledge]
+    ) -> list[Knowledge]:
+        self.chunks = {
+            k: c
+            for k, c in self.chunks.items()
+            if not (c.agent_id == agent_id and c.business_id is None)
+        }
+        return await self.save_many(chunks)
 
 
 class FakeCallRepository(CallRepository):
@@ -160,14 +209,7 @@ class FakeBottleneckRepository(BottleneckRepository):
     def _in_scope(
         b: Bottleneck, business_id: BusinessSlug | None, agent_id: uuid.UUID
     ) -> bool:
-        # Same rule as the SQL `_scope`: the whole business plus the agent's
-        # own business-less rows when there is a business, otherwise the
-        # agent's own rows alone.
-        if business_id is None:
-            return b.agent_id == agent_id
-        return b.business_id == business_id or (
-            b.business_id is None and b.agent_id == agent_id
-        )
+        return in_business_scope(b.business_id, b.agent_id, business_id, agent_id)
 
     async def save_many(self, bottlenecks: list[Bottleneck]) -> list[Bottleneck]:
         self.bottlenecks.extend(bottlenecks)
@@ -179,6 +221,17 @@ class FakeBottleneckRepository(BottleneckRepository):
         self.bottlenecks = [b for b in self.bottlenecks if b.call_id != call_id]
         self.bottlenecks.extend(bottlenecks)
         return bottlenecks
+
+    async def replace_business_cases(
+        self, business_id: BusinessSlug, cases: list[Bottleneck]
+    ) -> list[Bottleneck]:
+        self.bottlenecks = [
+            b
+            for b in self.bottlenecks
+            if not (b.business_id == business_id and b.source == SOURCE_BUSINESS)
+        ]
+        self.bottlenecks.extend(cases)
+        return cases
 
     async def search(
         self,
@@ -219,3 +272,26 @@ class FakeBottleneckRepository(BottleneckRepository):
 
     async def delete_for_call(self, call_id: uuid.UUID) -> None:
         self.bottlenecks = [b for b in self.bottlenecks if b.call_id != call_id]
+
+
+class FakeCallerProfileRepository(CallerProfileRepository):
+    def __init__(self, profiles: list[CallerProfile] | None = None) -> None:
+        self.profiles: dict[uuid.UUID, CallerProfile] = {
+            p.id: p for p in profiles or []
+        }
+
+    async def get(
+        self, agent_id: uuid.UUID, caller_number: E164Number
+    ) -> CallerProfile | None:
+        return next(
+            (
+                p
+                for p in self.profiles.values()
+                if p.agent_id == agent_id and p.caller_number == caller_number
+            ),
+            None,
+        )
+
+    async def save(self, profile: CallerProfile) -> CallerProfile:
+        self.profiles[profile.id] = profile
+        return profile

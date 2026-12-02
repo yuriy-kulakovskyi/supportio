@@ -20,6 +20,7 @@ from src.application.tools.search_resolved_cases_tool import SearchResolvedCases
 from src.application.use_cases import handle_tool_calls
 from src.application.use_cases.handle_tool_calls import (
     NO_AGENT_ERROR,
+    TOOL_ERROR_REPLY,
     TOOL_TIMEOUT_FALLBACK,
     HandleToolCallsCommand,
     HandleToolCallsUseCase,
@@ -41,6 +42,7 @@ from src.tests.fakes.clock import NOW
 from src.tests.fakes.services import (
     call_history_service,
     call_routing_service,
+    caller_profile_service,
     knowledge_service,
     resolved_case_service,
 )
@@ -196,7 +198,9 @@ async def test_a_failing_tool_becomes_an_error_result_not_an_exception():
 
     outcomes = await use_case.execute(calls(KNOWLEDGE_TOOL, HISTORY_TOOL))
 
-    assert outcomes[0].error == "database exploded"
+    # The exception text stays in the log; Vapi only gets the fixed line.
+    assert outcomes[0].error == TOOL_ERROR_REPLY
+    assert "exploded" not in outcomes[0].error
     assert outcomes[1].result == f"answer from {HISTORY_TOOL}"
 
 
@@ -253,7 +257,7 @@ async def test_real_tools_answer_through_the_whole_chain():
     registry = ToolRegistry(
         [
             SearchKnowledgeTool(knowledge_service(knowledge)),
-            SearchCallHistoryTool(call_history_service()),
+            SearchCallHistoryTool(call_history_service(), caller_profile_service()),
             SearchResolvedCasesTool(resolved_case_service()),
         ]
     )

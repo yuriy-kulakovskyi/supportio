@@ -1,4 +1,4 @@
-"""The one tool the voice agent may call: search its knowledge base.
+"""Tool: search the knowledge base of the agent's business.
 
 The agent answers generic questions on its own and reaches for this tool
 only when it needs company-specific facts.
@@ -65,7 +65,10 @@ class SearchKnowledgeTool(Tool):
             return ToolResult(NO_MATCH_REPLY, matched=False)
 
         matches = await self._knowledge.search(
-            context.agent_id, query, limit=self._limit
+            agent_id=context.agent_id,
+            business_id=context.business_id,
+            query=query,
+            limit=self._limit,
         )
         if not matches:
             return ToolResult(NO_MATCH_REPLY, matched=False)

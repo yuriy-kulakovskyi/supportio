@@ -101,6 +101,8 @@ async def test_knowledge_search_is_scoped_to_the_agent_and_ordered(session):
         ]
     )
 
-    matches = await repository.search(agent.id, embedding_at(1.0))
+    matches = await repository.search(
+        business_id=None, agent_id=agent.id, query_embedding=embedding_at(1.0)
+    )
 
     assert [m.knowledge.content for m in matches] == ["close", "far"]

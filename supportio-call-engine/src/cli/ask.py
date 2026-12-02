@@ -98,6 +98,7 @@ async def main() -> None:
                     f"error: {exc} Run src.cli.register_agent first."
                 ) from None
             agent_id = resolved.agent.id
+            business_id = resolved.business_id
 
             use_case = build_handle_tool_calls(session, tool_limit=args.limit)
             search = build_search_knowledge(session)
@@ -106,7 +107,9 @@ async def main() -> None:
             if args.caller:
                 print(f"calling from {args.caller}")
             if args.query:
-                await ask(use_case, search, agent_id, number, args.query, args)
+                await ask(
+                    use_case, search, agent_id, business_id, number, args.query, args
+                )
                 return
 
             print("Ask a question, or Ctrl-C to quit.")
@@ -118,12 +121,20 @@ async def main() -> None:
                     print()
                     return
                 if question:
-                    await ask(use_case, search, agent_id, number, question, args)
+                    await ask(
+                        use_case,
+                        search,
+                        agent_id,
+                        business_id,
+                        number,
+                        question,
+                        args,
+                    )
     finally:
         await engine.dispose()
 
 
-async def ask(use_case, search, agent_id, number, question, args) -> None:
+async def ask(use_case, search, agent_id, business_id, number, question, args) -> None:
     outcome = (
         await use_case.execute(
             HandleToolCallsCommand(
@@ -148,6 +159,7 @@ async def ask(use_case, search, agent_id, number, question, args) -> None:
     scored = await search.execute(
         SearchKnowledgeQuery(
             agent_id=agent_id,
+            business_id=business_id,
             query=question,
             limit=args.limit,
             min_similarity=0.0 if args.show_all else DEFAULT_MIN_SIMILARITY,

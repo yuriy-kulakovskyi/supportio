@@ -28,6 +28,7 @@ from src.infrastructure.metrics import METRICS
 from src.tests.fakes import (
     FakeAgentRepository,
     FakeBottleneckRepository,
+    FakeCallerProfileRepository,
     FakeCallRepository,
     FakeEmbeddingProvider,
     FakeKnowledgeRepository,
@@ -39,6 +40,8 @@ from src.tests.fakes.clock import NOW
 DIALLED = "+380671234567"
 CALLER = "+380509998877"
 VAPI_CALL_ID = str(uuid.uuid4())
+ASSISTANT_ID = "asst-1"
+SECRET = "s3cret-for-tests"
 
 # Family names, as `collect()` reports them: counters without `_total`.
 OUR_METRICS = {
@@ -59,7 +62,14 @@ UUID = re.compile(
 
 @pytest.fixture
 def agent() -> Agent:
-    return Agent(created_at=NOW, name="Bot", business_id=BusinessSlug("acme"))
+    agent = Agent(
+        created_at=NOW,
+        name="Bot",
+        business_id=BusinessSlug("acme"),
+        vapi_assistant_id=ASSISTANT_ID,
+    )
+    agent.rotate_webhook_secret(SECRET, NOW)
+    return agent
 
 
 @pytest.fixture
@@ -81,8 +91,13 @@ def app(agent: Agent) -> FastAPI:
             dependencies.get_knowledge_repository: lambda: FakeKnowledgeRepository(),
             dependencies.get_call_repository: lambda: FakeCallRepository(),
             dependencies.get_bottleneck_repository: lambda: FakeBottleneckRepository(),
+            dependencies.get_caller_profile_repository: (
+                lambda: FakeCallerProfileRepository()
+            ),
             dependencies.get_embedding_service: lambda: embeddings,
-            dependencies.get_llm_provider: lambda: FakeLLMProvider(['{"cases": []}']),
+            dependencies.get_llm_provider: lambda: FakeLLMProvider(
+                ['{"cases": []}', '{"name": null}']
+            ),
         }
     )
     return app
@@ -94,6 +109,7 @@ def call_payload(event: str, **extra) -> dict:
             "type": event,
             "call": {
                 "id": VAPI_CALL_ID,
+                "assistantId": ASSISTANT_ID,
                 "phoneNumber": {"number": DIALLED},
                 "customer": {"number": CALLER},
             },
@@ -106,7 +122,9 @@ async def post(app: FastAPI, payload: dict) -> dict:
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
-        response = await client.post("/vapi/webhook", json=payload)
+        response = await client.post(
+            "/vapi/webhook", json=payload, headers={"X-Vapi-Secret": SECRET}
+        )
     assert response.status_code == 200
     return response.json()
 

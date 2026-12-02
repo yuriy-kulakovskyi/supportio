@@ -16,6 +16,10 @@ class AgentRepository(ABC):
     async def get_by_vapi_assistant_id(self, assistant_id: str) -> Agent | None: ...
 
     @abstractmethod
+    async def get_by_external_id(self, external_id: str) -> Agent | None:
+        """The agent the business service knows by `external_id`."""
+
+    @abstractmethod
     async def list_active(self) -> list[Agent]: ...
 
     @abstractmethod

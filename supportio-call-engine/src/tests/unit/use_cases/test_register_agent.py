@@ -8,6 +8,7 @@ from src.domain.entities.agent import Agent
 from src.domain.entities.phone_number import PhoneNumber
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.phone import E164Number
+from src.domain.value_objects.webhook_secret import hash_secret
 from src.tests.fakes import FakeAgentRepository, FakePhoneNumberRepository
 from src.tests.fakes.clock import NOW, FixedClock
 from src.tests.fakes.locks import FakeLocks
@@ -162,3 +163,44 @@ async def test_registration_holds_the_lock_on_the_assistant_and_the_number():
     await use_case.execute(command())
 
     assert locks.held == [("agent:asst-1", f"phone-number:{NUMBER}")]
+
+
+async def test_sets_the_external_id_and_the_first_secret():
+    use_case, _, _ = make_use_case()
+
+    agent, _ = await use_case.execute(
+        command(external_id="node-1", webhook_secret="first")
+    )
+
+    assert agent.external_id == "node-1"
+    assert agent.webhook_secret_hash == hash_secret("first")
+    assert agent.previous_webhook_secret_hash is None
+    assert agent.accepts_webhook_secret("first", NOW)
+
+
+async def test_a_new_secret_rotates_and_the_old_one_stays_in_grace():
+    clock = FixedClock(NOW)
+    use_case, _, _ = make_use_case(clock=clock)
+    await use_case.execute(command(webhook_secret="first"))
+    clock.advance(timedelta(days=1))
+
+    agent, _ = await use_case.execute(command(webhook_secret="second"))
+
+    assert agent.webhook_secret_hash == hash_secret("second")
+    assert agent.previous_webhook_secret_hash == hash_secret("first")
+    assert agent.previous_secret_valid_until == clock.now() + timedelta(hours=1)
+
+
+async def test_omitted_external_id_and_secret_are_left_unchanged():
+    use_case, _, _ = make_use_case()
+    await use_case.execute(command(external_id="node-1", webhook_secret="first"))
+
+    agent, _ = await use_case.execute(command(name="Renamed Bot"))
+
+    assert agent.external_id == "node-1"
+    assert agent.webhook_secret_hash == hash_secret("first")
+    assert agent.previous_webhook_secret_hash is None
+
+
+def test_the_secret_never_shows_in_the_command_repr():
+    assert "first" not in repr(command(webhook_secret="first"))

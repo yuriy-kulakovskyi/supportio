@@ -1,4 +1,8 @@
-"""An agent's knowledge base: storing chunks and finding the relevant ones."""
+"""Knowledge bases: storing chunks and finding the relevant ones.
+
+A chunk belongs to a business when the agent it was loaded for has one, so
+every agent of that business answers from it; otherwise to the agent alone.
+"""
 
 import uuid
 from typing import Any
@@ -6,6 +10,7 @@ from typing import Any
 from src.application.ports.clock import Clock
 from src.application.services.embedding_service import EmbeddingService
 from src.domain.entities.knowledge import Knowledge, KnowledgeMatch
+from src.domain.value_objects.business import BusinessSlug
 from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
 
 # Two gates, both measured against intfloat/multilingual-e5-base over a
@@ -40,23 +45,28 @@ class KnowledgeService:
 
     async def ingest(
         self,
-        agent_id: uuid.UUID,
-        chunks: list[str],
         *,
+        agent_id: uuid.UUID,
+        business_id: BusinessSlug | None,
+        chunks: list[str],
         title: str | None = None,
         source: str | None = None,
         metadata: dict[str, Any] | None = None,
+        replace: bool = False,
     ) -> list[Knowledge]:
-        """Embed and store chunks, numbered in the order given."""
-        if not chunks:
-            return []
+        """Embed and store chunks, numbered in the order given.
 
+        With a business they become the business's knowledge; `agent_id`
+        then only records which agent they were loaded through. `replace`
+        swaps out whatever the same owner had before, in one step.
+        """
         embeddings = await self._embeddings.embed_documents(chunks)
         # One moment for the whole batch: the chunks arrived together.
         now = self._clock.now()
 
         entities = [
             Knowledge(
+                business_id=business_id,
                 agent_id=agent_id,
                 content=content,
                 embedding=embedding,
@@ -71,16 +81,18 @@ class KnowledgeService:
                 zip(chunks, embeddings, strict=True)
             )
         ]
-        return await self._repository.save_many(entities)
-
-    async def delete_for_agent(self, agent_id: uuid.UUID) -> None:
-        await self._repository.delete_for_agent(agent_id)
+        if not replace:
+            return await self._repository.save_many(entities)
+        if business_id is not None:
+            return await self._repository.replace_for_business(business_id, entities)
+        return await self._repository.replace_for_agent(agent_id, entities)
 
     async def search(
         self,
-        agent_id: uuid.UUID,
-        query: str,
         *,
+        agent_id: uuid.UUID,
+        business_id: BusinessSlug | None,
+        query: str,
         limit: int = 5,
         min_similarity: float = DEFAULT_MIN_SIMILARITY,
         relative_margin: float = DEFAULT_RELATIVE_MARGIN,
@@ -88,7 +100,12 @@ class KnowledgeService:
         """The chunks relevant to `query`, best first; empty when none clears
         the floor."""
         query_embedding = await self._embeddings.embed_query(query)
-        matches = await self._repository.search(agent_id, query_embedding, limit=limit)
+        matches = await self._repository.search(
+            business_id=business_id,
+            agent_id=agent_id,
+            query_embedding=query_embedding,
+            limit=limit,
+        )
 
         relevant = [m for m in matches if m.similarity >= min_similarity]
         if not relevant:
@@ -97,9 +114,16 @@ class KnowledgeService:
         cutoff = max(m.similarity for m in relevant) - relative_margin
         return [m for m in relevant if m.similarity >= cutoff]
 
-    async def top_similarity(self, agent_id: uuid.UUID, query: str) -> float:
+    async def top_similarity(
+        self, *, agent_id: uuid.UUID, business_id: BusinessSlug | None, query: str
+    ) -> float:
         """How close the single nearest chunk is, unfiltered; 0.0 when the
-        agent has none. What the floor is calibrated against."""
+        agent sees none. What the floor is calibrated against."""
         query_embedding = await self._embeddings.embed_query(query)
-        matches = await self._repository.search(agent_id, query_embedding, limit=1)
+        matches = await self._repository.search(
+            business_id=business_id,
+            agent_id=agent_id,
+            query_embedding=query_embedding,
+            limit=1,
+        )
         return matches[0].similarity if matches else 0.0

@@ -56,6 +56,7 @@ EMBEDDING_DOCUMENTS = "documents"
 
 WEBHOOK_STATUS_OK = "ok"
 WEBHOOK_STATUS_ERROR = "error"
+WEBHOOK_STATUS_UNAUTHORIZED = "unauthorized"
 
 
 def event_label(event_type: str | None) -> str:
@@ -136,3 +137,16 @@ def observe_webhook(
             time.perf_counter() - started
         )
         metrics.webhook_requests.labels(event=event, status=observation.status).inc()
+
+
+def count_unauthorized_webhook(
+    event_type: str | None, metrics: Metrics = METRICS
+) -> None:
+    """Count a webhook call refused before it was handled.
+
+    Refused calls are never timed: they end before any work starts, and
+    their near-zero durations would only skew the histogram.
+    """
+    metrics.webhook_requests.labels(
+        event=event_label(event_type), status=WEBHOOK_STATUS_UNAUTHORIZED
+    ).inc()

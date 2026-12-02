@@ -20,6 +20,7 @@ from src.domain.value_objects.phone import E164Number
 from src.tests.fakes import (
     FakeAgentRepository,
     FakeBottleneckRepository,
+    FakeCallerProfileRepository,
     FakeCallRepository,
     FakeLLMProvider,
     FakePhoneNumberRepository,
@@ -27,8 +28,10 @@ from src.tests.fakes import (
 )
 from src.tests.fakes.clock import NOW
 from src.tests.fakes.services import (
+    NO_NAME,
     call_history_service,
     call_routing_service,
+    caller_profile_service,
     resolved_case_service,
 )
 
@@ -68,6 +71,8 @@ class World:
         agent_active: bool = True,
         bottlenecks: FakeBottleneckRepository | None = None,
         extraction_enabled: bool = True,
+        names: tuple[str, ...] = (NO_NAME, NO_NAME),
+        caller_profile_enabled: bool = True,
     ) -> None:
         self.agent = Agent(
             created_at=NOW, name="Bot", business_id=business_id, is_active=agent_active
@@ -84,11 +89,15 @@ class World:
         self.bottlenecks = bottlenecks or FakeBottleneckRepository()
         self.llm = FakeLLMProvider(list(replies))
         self.log_context = RecordingLogContext()
+        self.profiles = FakeCallerProfileRepository()
+        self.name_llm = FakeLLMProvider(list(names))
         self.use_case = RecordEndOfCallUseCase(
             call_routing_service(numbers, agents),
             call_history_service(self.calls),
             resolved_case_service(self.bottlenecks, self.llm),
+            caller_profile_service(self.profiles, self.name_llm),
             extraction_enabled=extraction_enabled,
+            caller_profile_enabled=caller_profile_enabled,
             log_context=self.log_context,
         )
 
@@ -271,6 +280,96 @@ async def test_logs_what_was_recorded_and_learned(caplog):
 
     assert outcome.call is not None
     assert [r.getMessage() for r in caplog.records] == [
-        f"Recorded call {outcome.call.id} (recallable=True)",
+        f"Recorded call {outcome.call.id} (recallable=True, ended=-)",
         f"Learned 1 resolved case(s) from call {outcome.call.id}",
+    ]
+
+
+async def test_learns_the_callers_name_from_the_transcript(caplog):
+    world = World(names=('{"name": "Yuri"}',))
+
+    with caplog.at_level(logging.INFO):
+        outcome = await world.use_case.execute(
+            report(transcript="User: Hi, I'm Yuri. AI: Hello Yuri.")
+        )
+
+    assert outcome.caller_profile_updated
+    assert outcome.call is not None
+    [profile] = world.profiles.profiles.values()
+    assert (profile.agent_id, profile.caller_number, profile.name) == (
+        world.agent.id,
+        E164Number(CALLER),
+        "Yuri",
+    )
+    assert profile.created_at == NOW
+    # Read from the transcript, not the summary, which drops names.
+    assert world.name_llm.prompts[0][1] == "User: Hi, I'm Yuri. AI: Hello Yuri."
+    messages = [r.getMessage() for r in caplog.records]
+    assert f"Updated the caller profile from call {outcome.call.id}" in messages
+    assert not any("Yuri" in m for m in messages)
+
+
+async def test_a_call_without_a_name_keeps_the_name_on_file():
+    world = World(replies=(ONE_CASE, ONE_CASE), names=('{"name": "Yuri"}', NO_NAME))
+    await world.use_case.execute(report())
+
+    outcome = await world.use_case.execute(report(vapi_call_id="vapi-call-2"))
+
+    assert not outcome.caller_profile_updated
+    assert [p.name for p in world.profiles.profiles.values()] == ["Yuri"]
+
+
+async def test_an_anonymous_caller_gets_no_profile_and_no_llm_call():
+    world = World(names=())
+
+    outcome = await world.use_case.execute(report(caller_number=None))
+
+    assert outcome.status == STATUS_RECORDED
+    assert world.profiles.profiles == {}
+    assert world.name_llm.prompts == []
+
+
+async def test_a_failing_profile_step_still_records_the_call(caplog):
+    # An empty reply queue makes the fake LLM raise, like a provider outage.
+    world = World(names=())
+
+    with caplog.at_level(logging.ERROR):
+        outcome = await world.use_case.execute(report())
+
+    assert outcome.status == STATUS_RECORDED
+    assert outcome.call is not None and outcome.call.id in world.calls.calls
+    assert [b.problem for b in outcome.learned] == ["Refund is late"]
+    assert not outcome.caller_profile_updated
+    assert [r.getMessage() for r in caplog.records] == [
+        f"Caller profile learning failed for call {outcome.call.id}"
+    ]
+
+
+async def test_profile_learning_can_be_switched_off():
+    world = World(names=(), caller_profile_enabled=False)
+
+    await world.use_case.execute(report())
+
+    assert world.name_llm.prompts == []
+
+
+@pytest.mark.parametrize(
+    ("reason", "logged"),
+    [
+        ("silence-timed-out", "silence-timed-out"),
+        ("pipeline-error-openai-llm-failed", "pipeline-error-openai-llm-failed"),
+        ("Caller +380509998877 hung up", "unrecognised"),
+    ],
+)
+async def test_logs_why_the_call_ended_without_trusting_free_text(
+    reason, logged, caplog
+):
+    world = World()
+
+    with caplog.at_level(logging.INFO):
+        outcome = await world.use_case.execute(report(ended_reason=reason))
+
+    assert outcome.call is not None
+    assert f"Recorded call {outcome.call.id} (recallable=True, ended={logged})" in [
+        r.getMessage() for r in caplog.records
     ]

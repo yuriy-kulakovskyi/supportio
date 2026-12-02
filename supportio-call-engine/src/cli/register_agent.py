@@ -16,6 +16,13 @@ instead of creating duplicates.
 shares. To set one on an agent that already exists, re-run this command with
 the same --name/--assistant-id/--number plus --business-id. Omitting the flag
 leaves whatever business the agent already has untouched.
+
+`--webhook-secret` sets the secret Vapi must send with every webhook call for
+this assistant (as `X-Vapi-Secret`, or `Authorization: Bearer ...`). Only its
+hash is stored and it is never printed. Passing a different one later rotates
+it: the old secret keeps working for an hour. `--external-id` records the
+business service's id for the agent. Omitting either flag leaves the stored
+value unchanged.
 """
 
 import argparse
@@ -50,6 +57,16 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional, informational (omit to leave unchanged)",
     )
+    parser.add_argument(
+        "--external-id",
+        default=None,
+        help="The business service's id for this agent (omit to leave unchanged)",
+    )
+    parser.add_argument(
+        "--webhook-secret",
+        default=None,
+        help="Secret Vapi sends with each webhook call (omit to leave unchanged)",
+    )
     parser.add_argument("--provider", default="vapi")
     return parser.parse_args()
 
@@ -62,6 +79,13 @@ async def main() -> None:
         number = E164Number.parse(args.number)
     except InvalidPhoneNumberError as exc:
         raise SystemExit(f"error: {exc}") from None
+
+    # Blank values are refused rather than read as "unset": neither can be
+    # removed through this command, and an empty secret would match nothing.
+    if args.external_id is not None and not args.external_id.strip():
+        raise SystemExit("error: --external-id cannot be blank")
+    if args.webhook_secret is not None and not args.webhook_secret.strip():
+        raise SystemExit("error: --webhook-secret cannot be blank")
 
     # Deliberately asymmetric: a blank --business-id is an error, not a
     # request to unset. Unsetting a business is out of scope for this command.
@@ -82,6 +106,8 @@ async def main() -> None:
                     provider=args.provider,
                     system_prompt=args.system_prompt,
                     business_id=business_id,
+                    external_id=args.external_id.strip() if args.external_id else None,
+                    webhook_secret=args.webhook_secret,
                 )
             )
             await session.commit()
@@ -89,6 +115,9 @@ async def main() -> None:
         print(f"agent        {agent.id}  {agent.name}")
         print(f"assistant    {agent.vapi_assistant_id}")
         print(f"business     {agent.business_id or '-'}")
+        print(f"external id  {agent.external_id or '-'}")
+        # Whether one is set, never the value.
+        print(f"secret       {'set' if agent.webhook_secret_hash else 'NOT SET'}")
         print(f"number       {phone_number.number}  -> agent {phone_number.agent_id}")
         print(f"routable     {phone_number.is_routable()}")
     finally:
