@@ -66,5 +66,22 @@ services:
       start_period: 60s
     restart: unless-stopped
 
+  # Runs the follow-up work the webhook queues in the outbox (learning from
+  # calls) and sends its events. Same image and settings as the API; no
+  # published ports -- its metrics (WORKER_METRICS_PORT, 9101) are for the
+  # scraper inside this network only.
+  call-engine-worker:
+    image: supportio-call-engine:local
+    command: ["python", "-m", "src.worker"]
+    env_file: *call-engine-env-file
+    environment: *call-engine-env
+    depends_on:
+      call-engine-migrate:
+        condition: service_completed_successfully
+    # On SIGTERM it finishes the message in hand (an LLM call can take a
+    # while) before exiting; anything cut off is retried after its lease.
+    stop_grace_period: 45s
+    restart: unless-stopped
+
 volumes:
   postgres_data:

@@ -1,10 +1,13 @@
 """Translation between ORM rows and domain entities."""
 
+from sqlalchemy import RowMapping
+
 from src.domain.entities.agent import Agent
 from src.domain.entities.bottleneck import Bottleneck
 from src.domain.entities.call import Call
 from src.domain.entities.caller_profile import CallerProfile
 from src.domain.entities.knowledge import Knowledge
+from src.domain.entities.outbox_message import OutboxMessage
 from src.domain.entities.phone_number import PhoneNumber
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.embedding import Embedding
@@ -223,4 +226,23 @@ def caller_profile_to_model(entity: CallerProfile) -> CallerProfileModel:
         caller_number=str(entity.caller_number),
         name=entity.name,
         created_at=entity.created_at,
+    )
+
+
+def outbox_to_entity(row: RowMapping) -> OutboxMessage:
+    """From a result row rather than a model: the outbox is written and read
+    with Core statements (see its repository), so no ORM object exists."""
+    return OutboxMessage(
+        id=row["id"],
+        kind=row["kind"],
+        type=row["type"],
+        payload=dict(row["payload"]),
+        dedupe_key=row["dedupe_key"],
+        status=row["status"],
+        attempts=row["attempts"],
+        available_at=row["available_at"],
+        locked_until=row["locked_until"],
+        last_error=row["last_error"],
+        processed_at=row["processed_at"],
+        created_at=row["created_at"],
     )

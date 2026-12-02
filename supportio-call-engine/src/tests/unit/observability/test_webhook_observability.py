@@ -17,6 +17,11 @@ from src.application.services.embedding_service import EmbeddingService
 from src.application.tools.search_knowledge_tool import TOOL_NAME as KNOWLEDGE_TOOL
 from src.controllers import vapi_router
 from src.domain.entities.agent import Agent
+from src.domain.entities.outbox_message import (
+    EVENT_CALL_RECORDED,
+    JOB_EXTRACT_BOTTLENECKS,
+    JOB_LEARN_CALLER_PROFILE,
+)
 from src.domain.entities.phone_number import PhoneNumber
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.phone import E164Number
@@ -33,9 +38,11 @@ from src.tests.fakes import (
     FakeEmbeddingProvider,
     FakeKnowledgeRepository,
     FakeLLMProvider,
+    FakeOutboxRepository,
     FakePhoneNumberRepository,
 )
 from src.tests.fakes.clock import NOW
+from src.tests.fakes.transactions import FakeTransactions
 
 DIALLED = "+380671234567"
 CALLER = "+380509998877"
@@ -73,7 +80,18 @@ def agent() -> Agent:
 
 
 @pytest.fixture
-def app(agent: Agent) -> FastAPI:
+def outbox() -> FakeOutboxRepository:
+    return FakeOutboxRepository()
+
+
+@pytest.fixture
+def llm() -> FakeLLMProvider:
+    # No replies queued: any LLM call on the webhook path fails the test.
+    return FakeLLMProvider([])
+
+
+@pytest.fixture
+def app(agent: Agent, outbox: FakeOutboxRepository, llm: FakeLLMProvider) -> FastAPI:
     agents = FakeAgentRepository([agent])
     numbers = FakePhoneNumberRepository(
         [PhoneNumber(created_at=NOW, number=E164Number(DIALLED), agent_id=agent.id)]
@@ -94,10 +112,10 @@ def app(agent: Agent) -> FastAPI:
             dependencies.get_caller_profile_repository: (
                 lambda: FakeCallerProfileRepository()
             ),
+            dependencies.get_outbox_repository: lambda: outbox,
+            dependencies.get_transactions: lambda: FakeTransactions(),
             dependencies.get_embedding_service: lambda: embeddings,
-            dependencies.get_llm_provider: lambda: FakeLLMProvider(
-                ['{"cases": []}', '{"name": null}']
-            ),
+            dependencies.get_llm_provider: lambda: llm,
         }
     )
     return app
@@ -163,6 +181,20 @@ async def test_no_metric_label_can_carry_an_id_or_a_phone_number(app: FastAPI):
     for value in label_values:
         assert not LONG_DIGIT_RUN.search(value), value
         assert not UUID.search(value), value
+
+
+async def test_end_of_call_queues_the_follow_up_and_calls_no_llm(
+    app: FastAPI, outbox: FakeOutboxRepository, llm: FakeLLMProvider
+):
+    reply = await post(
+        app, call_payload("end-of-call-report", transcript="Hi, I'm Yuri.")
+    )
+
+    assert reply == {"status": "recorded"}
+    assert llm.prompts == []
+    assert sorted(m.type for m in outbox.all()) == sorted(
+        [EVENT_CALL_RECORDED, JOB_EXTRACT_BOTTLENECKS, JOB_LEARN_CALLER_PROFILE]
+    )
 
 
 async def test_webhook_request_is_counted_by_event_and_status(app: FastAPI):

@@ -12,6 +12,9 @@ class CallRepository(ABC):
         """Insert or update, returning the persisted entity."""
 
     @abstractmethod
+    async def get(self, call_id: uuid.UUID) -> Call | None: ...
+
+    @abstractmethod
     async def get_by_vapi_call_id(self, vapi_call_id: str) -> Call | None: ...
 
     @abstractmethod

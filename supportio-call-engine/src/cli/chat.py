@@ -113,8 +113,7 @@ async def main() -> None:
     await provider.warmup()
 
     # The one Groq client in this process, owned by the infrastructure
-    # adapter: no second SDK object, no second read of the API key. The
-    # end-of-call extraction below shares it.
+    # adapter: no second SDK object, no second read of the API key.
     client = get_llm_provider().client
 
     try:
@@ -203,9 +202,9 @@ async def record_call(client, args, session, number, messages, started_at) -> No
         except InvalidPhoneNumberError:
             print(f"[caller number {args.caller} is not E.164; stored without it]")
 
-    # Recorded and learned from in one go, exactly as the end-of-call
-    # webhook does: the call is saved first, and a failed extraction is
-    # reported without costing the call.
+    # Recorded exactly as the end-of-call webhook does: the call plus the
+    # follow-up work it queues, committed together. Learning from it is the
+    # worker's job (`python -m src.worker`), not this process's.
     try:
         outcome = await build_record_end_of_call(session).execute(
             RecordEndOfCallCommand(
@@ -232,16 +231,13 @@ async def record_call(client, args, session, number, messages, started_at) -> No
     print(f"[recorded call {call.id}, recallable={call.is_recallable()}]")
     print(f"[remembered] {call.memory_text[:200]}")
 
-    if not outcome.extraction_attempted:
+    if not outcome.queued:
         return
-    print("[learning from the call ...]")
-    if outcome.extraction_error is not None:
-        print(f"[bottleneck extraction failed: {outcome.extraction_error}]")
-        return
-
-    print(f"[learned {len(outcome.learned)} resolved case(s)]")
-    for bottleneck in outcome.learned:
-        print(f"  - {bottleneck.problem}")
+    print(f"[queued for the worker: {', '.join(outcome.queued)}]")
+    print(
+        "[run `python -m src.worker` to learn from it; "
+        "`python -m src.cli.list_bottlenecks` shows what it learned]"
+    )
 
 
 async def summarise(client, model: str, transcript: str) -> str:

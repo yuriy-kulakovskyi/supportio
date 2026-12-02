@@ -32,6 +32,9 @@ class CallHistoryService:
         self._embeddings = embedding_service
         self._clock = clock
 
+    async def get(self, call_id: uuid.UUID) -> Call | None:
+        return await self._repository.get(call_id)
+
     async def record(
         self,
         *,

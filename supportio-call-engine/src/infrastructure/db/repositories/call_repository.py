@@ -21,6 +21,10 @@ class SqlAlchemyCallRepository(CallRepository):
         await self._session.refresh(model)
         return mappers.call_to_entity(model)
 
+    async def get(self, call_id: uuid.UUID) -> Call | None:
+        model = await self._session.get(CallModel, call_id)
+        return mappers.call_to_entity(model) if model else None
+
     async def get_by_vapi_call_id(self, vapi_call_id: str) -> Call | None:
         model = await self._session.scalar(
             select(CallModel).where(CallModel.vapi_call_id == vapi_call_id)

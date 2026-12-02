@@ -6,23 +6,34 @@ the same graph, so a CLI exercises exactly what a live call does.
 """
 
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.application.events import CallRecordedEventBuilder, EventBuilderRegistry
+from src.application.jobs import (
+    ExtractBottlenecksJob,
+    JobRegistry,
+    LearnCallerProfileJob,
+)
 from src.application.ports.clock import Clock
 from src.application.ports.embedding_provider import EmbeddingProvider
+from src.application.ports.event_publisher import EventPublisher
 from src.application.ports.llm_provider import LLMProvider
 from src.application.ports.locks import Locks
 from src.application.ports.log_context import LogContext
+from src.application.ports.transactions import Transactions
 from src.application.services.agent_service import AgentService
 from src.application.services.call_history_service import CallHistoryService
 from src.application.services.call_routing_service import CallRoutingService
 from src.application.services.caller_profile_service import CallerProfileService
 from src.application.services.embedding_service import EmbeddingService
+from src.application.services.event_service import EventService
 from src.application.services.knowledge_service import KnowledgeService
+from src.application.services.outbox_service import OutboxService
 from src.application.services.phone_number_service import PhoneNumberService
 from src.application.services.resolved_case_service import ResolvedCaseService
 from src.application.tools.base import Tool
@@ -36,6 +47,8 @@ from src.application.use_cases.authenticate_webhook import (
 from src.application.use_cases.calibrate_knowledge_floor import (
     CalibrateKnowledgeFloorUseCase,
 )
+from src.application.use_cases.claim_outbox_batch import ClaimOutboxBatchUseCase
+from src.application.use_cases.get_outbox_stats import GetOutboxStatsUseCase
 from src.application.use_cases.handle_tool_calls import HandleToolCallsUseCase
 from src.application.use_cases.ingest_knowledge import IngestKnowledgeUseCase
 from src.application.use_cases.list_agent_bottlenecks import (
@@ -44,11 +57,19 @@ from src.application.use_cases.list_agent_bottlenecks import (
 from src.application.use_cases.list_business_bottlenecks import (
     ListBusinessBottlenecksUseCase,
 )
+from src.application.use_cases.list_outbox_messages import ListOutboxMessagesUseCase
+from src.application.use_cases.process_outbox_message import (
+    ProcessOutboxMessageUseCase,
+)
 from src.application.use_cases.record_end_of_call import RecordEndOfCallUseCase
 from src.application.use_cases.register_agent import RegisterAgentUseCase
+from src.application.use_cases.release_outbox_messages import (
+    ReleaseOutboxMessagesUseCase,
+)
 from src.application.use_cases.resolve_agent_by_number import (
     ResolveAgentByNumberUseCase,
 )
+from src.application.use_cases.retry_outbox_message import RetryOutboxMessageUseCase
 from src.application.use_cases.search_knowledge import SearchKnowledgeUseCase
 from src.config import settings
 from src.infrastructure.clock import SystemClock
@@ -58,13 +79,16 @@ from src.infrastructure.db.repositories import (
     SqlAlchemyCallerProfileRepository,
     SqlAlchemyCallRepository,
     SqlAlchemyKnowledgeRepository,
+    SqlAlchemyOutboxRepository,
     SqlAlchemyPhoneNumberRepository,
 )
 from src.infrastructure.db.session import get_session
+from src.infrastructure.db.transactions import SqlAlchemyTransactions
 from src.infrastructure.embeddings import SentenceTransformerEmbeddingProvider
 from src.infrastructure.llm import GroqLLMProvider
 from src.infrastructure.locks import PostgresAdvisoryLocks
 from src.infrastructure.log_context import ContextVarLogContext
+from src.infrastructure.messaging import LoggingEventPublisher
 from src.infrastructure.metered import MeteredEmbeddingProvider, MeteredTool
 from src.infrastructure.repositories.agent_repository import AgentRepository
 from src.infrastructure.repositories.bottleneck_repository import BottleneckRepository
@@ -73,6 +97,7 @@ from src.infrastructure.repositories.caller_profile_repository import (
     CallerProfileRepository,
 )
 from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
+from src.infrastructure.repositories.outbox_repository import OutboxRepository
 from src.infrastructure.repositories.phone_number_repository import (
     PhoneNumberRepository,
 )
@@ -114,6 +139,14 @@ def get_log_context() -> LogContext:
 
 EmbeddingProviderDep = Annotated[EmbeddingProvider, Depends(get_embedding_provider)]
 EmbeddingServiceDep = Annotated[EmbeddingService, Depends(get_embedding_service)]
+
+
+@lru_cache
+def get_event_publisher() -> EventPublisher:
+    """Log-only until a message broker is wired in; see LoggingEventPublisher."""
+    return LoggingEventPublisher()
+
+
 LLMProviderDep = Annotated[LLMProvider, Depends(get_llm_provider)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 LogContextDep = Annotated[LogContext, Depends(get_log_context)]
@@ -146,6 +179,14 @@ def get_caller_profile_repository(session: SessionDep) -> CallerProfileRepositor
     return SqlAlchemyCallerProfileRepository(session)
 
 
+def get_outbox_repository(session: SessionDep) -> OutboxRepository:
+    return SqlAlchemyOutboxRepository(session)
+
+
+def get_transactions(session: SessionDep) -> Transactions:
+    return SqlAlchemyTransactions(session)
+
+
 AgentRepositoryDep = Annotated[AgentRepository, Depends(get_agent_repository)]
 PhoneNumberRepositoryDep = Annotated[
     PhoneNumberRepository, Depends(get_phone_number_repository)
@@ -160,6 +201,8 @@ BottleneckRepositoryDep = Annotated[
 CallerProfileRepositoryDep = Annotated[
     CallerProfileRepository, Depends(get_caller_profile_repository)
 ]
+OutboxRepositoryDep = Annotated[OutboxRepository, Depends(get_outbox_repository)]
+TransactionsDep = Annotated[Transactions, Depends(get_transactions)]
 
 
 # --- services (per request) ---------------------------------------------------
@@ -221,6 +264,24 @@ def get_caller_profile_service(
     return CallerProfileService(repository, llm, clock)
 
 
+def _outbox_service(
+    repository: OutboxRepository, clock: Clock, transactions: Transactions
+) -> OutboxService:
+    return OutboxService(
+        repository,
+        clock,
+        transactions,
+        max_attempts=settings.outbox_max_attempts,
+        lease=timedelta(seconds=settings.worker_lease_seconds),
+    )
+
+
+def get_outbox_service(
+    repository: OutboxRepositoryDep, clock: ClockDep, transactions: TransactionsDep
+) -> OutboxService:
+    return _outbox_service(repository, clock, transactions)
+
+
 CallRoutingServiceDep = Annotated[CallRoutingService, Depends(get_call_routing_service)]
 AgentServiceDep = Annotated[AgentService, Depends(get_agent_service)]
 PhoneNumberServiceDep = Annotated[PhoneNumberService, Depends(get_phone_number_service)]
@@ -232,6 +293,7 @@ ResolvedCaseServiceDep = Annotated[
 CallerProfileServiceDep = Annotated[
     CallerProfileService, Depends(get_caller_profile_service)
 ]
+OutboxServiceDep = Annotated[OutboxService, Depends(get_outbox_service)]
 
 
 # --- tools --------------------------------------------------------------------
@@ -285,15 +347,13 @@ def get_handle_tool_calls_use_case(
 def get_record_end_of_call_use_case(
     call_routing: CallRoutingServiceDep,
     call_history: CallHistoryServiceDep,
-    resolved_cases: ResolvedCaseServiceDep,
-    caller_profiles: CallerProfileServiceDep,
+    outbox: OutboxServiceDep,
     log_context: LogContextDep,
 ) -> RecordEndOfCallUseCase:
     return RecordEndOfCallUseCase(
         call_routing,
         call_history,
-        resolved_cases,
-        caller_profiles,
+        outbox,
         extraction_enabled=settings.bottleneck_extraction_enabled,
         caller_profile_enabled=settings.caller_profile_enabled,
         log_context=log_context,
@@ -332,6 +392,8 @@ class _Services:
     call_history: CallHistoryService
     resolved_cases: ResolvedCaseService
     caller_profiles: CallerProfileService
+    outbox: OutboxService
+    events: EventService
 
 
 def _services(session: AsyncSession) -> _Services:
@@ -358,6 +420,12 @@ def _services(session: AsyncSession) -> _Services:
         caller_profiles=CallerProfileService(
             SqlAlchemyCallerProfileRepository(session), get_llm_provider(), clock
         ),
+        outbox=_outbox_service(
+            SqlAlchemyOutboxRepository(session),
+            clock,
+            SqlAlchemyTransactions(session),
+        ),
+        events=EventService(get_event_publisher()),
     )
 
 
@@ -423,8 +491,63 @@ def build_record_end_of_call(session: AsyncSession) -> RecordEndOfCallUseCase:
     return RecordEndOfCallUseCase(
         services.call_routing,
         services.call_history,
-        services.resolved_cases,
-        services.caller_profiles,
+        services.outbox,
         extraction_enabled=settings.bottleneck_extraction_enabled,
         caller_profile_enabled=settings.caller_profile_enabled,
     )
+
+
+# --- outbox: the worker and its admin CLI -------------------------------------
+# The worker is an entry point like the CLIs: it owns one session per unit of
+# work and builds what it needs for it here. Unlike the CLIs it does scope its
+# logs, per message, so it gets the log context.
+
+
+def _jobs(services: _Services) -> JobRegistry:
+    return JobRegistry(
+        [
+            ExtractBottlenecksJob(services.call_history, services.resolved_cases),
+            LearnCallerProfileJob(services.call_history, services.caller_profiles),
+        ]
+    )
+
+
+def _event_builders(services: _Services) -> EventBuilderRegistry:
+    return EventBuilderRegistry(
+        [CallRecordedEventBuilder(services.call_history, services.agents)]
+    )
+
+
+def build_claim_outbox_batch(session: AsyncSession) -> ClaimOutboxBatchUseCase:
+    return ClaimOutboxBatchUseCase(_services(session).outbox)
+
+
+def build_process_outbox_message(
+    session: AsyncSession,
+) -> ProcessOutboxMessageUseCase:
+    services = _services(session)
+    return ProcessOutboxMessageUseCase(
+        services.outbox,
+        _jobs(services),
+        _event_builders(services),
+        services.events,
+        log_context=get_log_context(),
+    )
+
+
+def build_release_outbox_messages(
+    session: AsyncSession,
+) -> ReleaseOutboxMessagesUseCase:
+    return ReleaseOutboxMessagesUseCase(_services(session).outbox)
+
+
+def build_get_outbox_stats(session: AsyncSession) -> GetOutboxStatsUseCase:
+    return GetOutboxStatsUseCase(_services(session).outbox)
+
+
+def build_list_outbox_messages(session: AsyncSession) -> ListOutboxMessagesUseCase:
+    return ListOutboxMessagesUseCase(_services(session).outbox)
+
+
+def build_retry_outbox_message(session: AsyncSession) -> RetryOutboxMessageUseCase:
+    return RetryOutboxMessageUseCase(_services(session).outbox)

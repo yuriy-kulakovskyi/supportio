@@ -13,6 +13,7 @@ from src.tests.fakes.repositories import (
     FakeCallerProfileRepository,
     FakeCallRepository,
     FakeKnowledgeRepository,
+    FakeOutboxRepository,
     FakePhoneNumberRepository,
 )
 
@@ -26,6 +27,7 @@ __all__ = [
     "FakeEmbeddingProvider",
     "FakeKnowledgeRepository",
     "FakeLLMProvider",
+    "FakeOutboxRepository",
     "FakePhoneNumberRepository",
     "FixedClock",
     "RecordingLogContext",

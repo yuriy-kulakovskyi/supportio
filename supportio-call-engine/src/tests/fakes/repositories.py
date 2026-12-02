@@ -5,6 +5,8 @@ thresholds in the use cases behave exactly as they do against pgvector.
 """
 
 import uuid
+from dataclasses import replace
+from datetime import datetime, timedelta
 
 from src.domain.entities.agent import Agent
 from src.domain.entities.bottleneck import (
@@ -15,6 +17,13 @@ from src.domain.entities.bottleneck import (
 from src.domain.entities.call import Call, CallMatch
 from src.domain.entities.caller_profile import CallerProfile
 from src.domain.entities.knowledge import Knowledge, KnowledgeMatch
+from src.domain.entities.outbox_message import (
+    STATUS_DONE,
+    STATUS_FAILED,
+    STATUS_PENDING,
+    STATUS_PROCESSING,
+    OutboxMessage,
+)
 from src.domain.entities.phone_number import PhoneNumber
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.embedding import Embedding
@@ -26,6 +35,7 @@ from src.infrastructure.repositories.caller_profile_repository import (
     CallerProfileRepository,
 )
 from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
+from src.infrastructure.repositories.outbox_repository import OutboxRepository
 from src.infrastructure.repositories.phone_number_repository import (
     PhoneNumberRepository,
 )
@@ -165,6 +175,9 @@ class FakeCallRepository(CallRepository):
         self.calls[call.id] = call
         return call
 
+    async def get(self, call_id: uuid.UUID) -> Call | None:
+        return self.calls.get(call_id)
+
     async def get_by_vapi_call_id(self, vapi_call_id: str) -> Call | None:
         return next(
             (c for c in self.calls.values() if c.vapi_call_id == vapi_call_id), None
@@ -295,3 +308,139 @@ class FakeCallerProfileRepository(CallerProfileRepository):
     async def save(self, profile: CallerProfile) -> CallerProfile:
         self.profiles[profile.id] = profile
         return profile
+
+
+class FakeOutboxRepository(OutboxRepository):
+    """The outbox in a dict, with the same claim, dedupe and lease rules as SQL.
+
+    Messages are stored as copies and handed out as copies, so a caller can
+    never change a stored row except through the repository, as with SQL.
+    """
+
+    def __init__(self, messages: list[OutboxMessage] | None = None) -> None:
+        self.messages: dict[uuid.UUID, OutboxMessage] = {
+            m.id: replace(m) for m in messages or []
+        }
+
+    def all(self) -> list[OutboxMessage]:
+        return [replace(m) for m in self.messages.values()]
+
+    async def add(self, message: OutboxMessage) -> bool:
+        if message.available_at is None:
+            raise ValueError("available_at is required")
+        if message.dedupe_key is not None and any(
+            m.type == message.type
+            and m.dedupe_key == message.dedupe_key
+            and m.status == STATUS_PENDING
+            for m in self.messages.values()
+        ):
+            return False
+        self.messages[message.id] = replace(message)
+        return True
+
+    async def claim_batch(
+        self, kind: str, *, limit: int, lease: timedelta, now: datetime
+    ) -> list[OutboxMessage]:
+        due = [
+            m
+            for m in self.messages.values()
+            if m.kind == kind
+            and (
+                (
+                    m.status == STATUS_PENDING
+                    and m.available_at is not None
+                    and m.available_at <= now
+                )
+                or (
+                    m.status == STATUS_PROCESSING
+                    and m.locked_until is not None
+                    and m.locked_until < now
+                )
+            )
+        ]
+        due.sort(key=lambda m: m.available_at or now)
+        claimed = []
+        for message in due[:limit]:
+            message.status = STATUS_PROCESSING
+            message.locked_until = now + lease
+            message.attempts += 1
+            claimed.append(replace(message))
+        return claimed
+
+    def _processing(self, message_id: uuid.UUID) -> OutboxMessage | None:
+        message = self.messages.get(message_id)
+        if message is None or message.status != STATUS_PROCESSING:
+            return None
+        return message
+
+    async def mark_done(self, message_id: uuid.UUID, *, now: datetime) -> None:
+        if message := self._processing(message_id):
+            message.status = STATUS_DONE
+            message.processed_at = now
+            message.locked_until = None
+            message.last_error = None
+
+    async def mark_retry(
+        self, message_id: uuid.UUID, *, error: str, available_at: datetime
+    ) -> None:
+        if message := self._processing(message_id):
+            message.status = STATUS_PENDING
+            message.available_at = available_at
+            message.locked_until = None
+            message.last_error = error
+
+    async def mark_failed(
+        self, message_id: uuid.UUID, *, error: str, now: datetime
+    ) -> None:
+        if message := self._processing(message_id):
+            message.status = STATUS_FAILED
+            message.processed_at = now
+            message.locked_until = None
+            message.last_error = error
+
+    async def release(self, message_ids: list[uuid.UUID]) -> int:
+        released = 0
+        for message_id in message_ids:
+            if message := self._processing(message_id):
+                message.status = STATUS_PENDING
+                message.locked_until = None
+                message.attempts = max(message.attempts - 1, 0)
+                released += 1
+        return released
+
+    async def get(self, message_id: uuid.UUID) -> OutboxMessage | None:
+        message = self.messages.get(message_id)
+        return replace(message) if message else None
+
+    async def list(self, *, status: str | None, limit: int) -> list[OutboxMessage]:
+        rows = [
+            m for m in self.messages.values() if status is None or m.status == status
+        ]
+        rows.sort(key=lambda m: m.created_at, reverse=True)
+        return [replace(m) for m in rows[:limit]]
+
+    async def retry_now(self, message_id: uuid.UUID, *, now: datetime) -> bool:
+        message = self.messages.get(message_id)
+        if message is None or message.status not in (STATUS_PENDING, STATUS_FAILED):
+            return False
+        message.status = STATUS_PENDING
+        message.available_at = now
+        message.attempts = 0
+        message.locked_until = None
+        message.last_error = None
+        message.processed_at = None
+        return True
+
+    async def count_by_status(self) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for message in self.messages.values():
+            counts[message.status] = counts.get(message.status, 0) + 1
+        return counts
+
+    async def oldest_pending_available_at(self) -> datetime | None:
+        due = [
+            m.available_at
+            for m in self.messages.values()
+            if m.status == STATUS_PENDING and m.available_at is not None
+        ]
+        return min(due, default=None)

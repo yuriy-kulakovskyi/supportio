@@ -1,23 +1,27 @@
-"""Use case: persist a finished call, then learn from it.
+"""Use case: persist a finished call, and queue what is to follow from it.
 
-Runs once per end-of-call report. The call row comes first and must
-survive whatever the learning steps do: resolved cases and the caller's
-profile are only learned once the call is saved, and a failure in either is
-logged, never raised.
+Runs once per end-of-call report, while Vapi waits for the reply. So it only
+records: the call row, plus outbox rows for the slow follow-up work
+(learning resolved cases and the caller's name, both LLM calls) and for the
+`call.recorded` event. All of them go through the request's one session, so
+they commit together or not at all. The worker does the rest.
 """
 
 import logging
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 
 from src.application.ports.log_context import LogContext, NullLogContext
 from src.application.services.call_history_service import CallHistoryService
 from src.application.services.call_routing_service import CallRoutingService
-from src.application.services.caller_profile_service import CallerProfileService
-from src.application.services.resolved_case_service import ResolvedCaseService
-from src.domain.entities.bottleneck import Bottleneck
+from src.application.services.outbox_service import OutboxService
 from src.domain.entities.call import Call
+from src.domain.entities.outbox_message import (
+    EVENT_CALL_RECORDED,
+    JOB_EXTRACT_BOTTLENECKS,
+    JOB_LEARN_CALLER_PROFILE,
+)
 from src.domain.errors.routing import BusinessNotAssignedError, CallRoutingError
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.phone import (
@@ -53,14 +57,10 @@ class EndOfCallOutcome:
     status: str
     # The stored call; None when the report was ignored.
     call: Call | None = None
-    # False when extraction is switched off or the report was ignored.
-    extraction_attempted: bool = False
-    # What was learned; empty when extraction found nothing or failed.
-    learned: tuple[Bottleneck, ...] = ()
-    # Why extraction failed, when it did. The call is stored regardless.
-    extraction_error: str | None = None
-    # True when this call taught something new about the caller, e.g. a name.
-    caller_profile_updated: bool = False
+    # The follow-up work and events newly queued for the worker. A type an
+    # earlier delivery of the same report already queued, and that is still
+    # pending, is not queued twice and not listed.
+    queued: tuple[str, ...] = ()
 
 
 # Vapi's reasons are short kebab-case codes. Anything else is not trusted
@@ -79,8 +79,7 @@ class RecordEndOfCallUseCase:
         self,
         call_routing: CallRoutingService,
         call_history: CallHistoryService,
-        resolved_cases: ResolvedCaseService,
-        caller_profiles: CallerProfileService,
+        outbox: OutboxService,
         *,
         extraction_enabled: bool = True,
         caller_profile_enabled: bool = True,
@@ -88,8 +87,7 @@ class RecordEndOfCallUseCase:
     ) -> None:
         self._call_routing = call_routing
         self._call_history = call_history
-        self._resolved_cases = resolved_cases
-        self._caller_profiles = caller_profiles
+        self._outbox = outbox
         self._extraction_enabled = extraction_enabled
         self._caller_profile_enabled = caller_profile_enabled
         self._log_context = log_context or NullLogContext()
@@ -144,92 +142,54 @@ class RecordEndOfCallUseCase:
             _ended_reason_label(command.ended_reason),
         )
 
-        # TODO: publish call event to event bus with transcript, participants,
-        # duration, and other metadata for other microservices to consume.
-        # Payload: {call_id, agent_id, caller_number, transcript, started_at,
-        # ended_at}
+        queued = await self._queue_follow_up(call)
+        if queued:
+            logger.info("Queued %s for call %s", ", ".join(queued), call.id)
+        return EndOfCallOutcome(STATUS_RECORDED, call=call, queued=queued)
 
-        # Learn from the call only once it is safely flushed. The order matters:
-        # learning must never be able to cost us the call row.
-        outcome = (
-            await self._learn(call, command)
-            if self._extraction_enabled
-            else EndOfCallOutcome(STATUS_RECORDED, call=call)
-        )
-        if self._caller_profile_enabled:
-            outcome = replace(
-                outcome, caller_profile_updated=await self._learn_caller(call)
-            )
-        return outcome
+    async def _queue_follow_up(self, call: Call) -> tuple[str, ...]:
+        """Outbox rows for everything that follows from the call.
 
-    async def _learn_caller(self, call: Call) -> bool:
-        """Update what is known about the caller; True when anything changed."""
-        if call.caller_number is None:
-            return False
-        try:
-            profile = await self._caller_profiles.learn_from_call(
-                agent_id=call.agent_id,
-                caller_number=call.caller_number,
-                transcript=call.transcript,
-            )
-        except Exception:
-            # The call itself is already flushed and must survive this; the
-            # profile write has a SAVEPOINT of its own.
-            logger.exception("Caller profile learning failed for call %s", call.id)
-            return False
-        if profile is None:
-            return False
-        # That it changed, never the name itself: it is personal data.
-        logger.info("Updated the caller profile from call %s", call.id)
-        return True
+        Ids only: whoever runs them reads the stored call, so the transcript
+        is never copied, and a re-delivered report that updated the call is
+        what they see. The call id is the dedupe key, so a re-delivery does
+        not queue the same work twice while the first is still waiting.
+        """
+        key = str(call.id)
+        queued: list[str] = []
 
-    async def _learn(
-        self, call: Call, command: RecordEndOfCallCommand
-    ) -> EndOfCallOutcome:
-        # Resolved here, not next to the agent: recording the call does not
-        # need it, so extraction being off costs no extra query.
-        business_id = await self._business_of(call)
-        try:
-            extraction = await self._resolved_cases.extract(
-                agent_id=call.agent_id,
-                call_id=call.id,
-                transcript=command.transcript,
-                summary=command.summary,
-                occurred_at=call.ended_at,
-                business_id=business_id,
-            )
-        except Exception as exc:
-            # The call itself is already flushed and must survive this.
-            # DB failures are contained by the SAVEPOINT in
-            # replace_for_call().
-            logger.exception("Bottleneck extraction failed for call %s", call.id)
-            return EndOfCallOutcome(
-                STATUS_RECORDED,
-                call=call,
-                extraction_attempted=True,
-                extraction_error=str(exc),
-            )
+        if self._extraction_enabled:
+            business_id = await self._business_of(call)
+            payload = {
+                "call_id": key,
+                "agent_id": str(call.agent_id),
+                "business_id": str(business_id) if business_id else None,
+            }
+            if await self._outbox.enqueue_job(
+                JOB_EXTRACT_BOTTLENECKS, payload, dedupe_key=key
+            ):
+                queued.append(JOB_EXTRACT_BOTTLENECKS)
 
-        if extraction.rejected_reply is not None:
-            logger.warning(
-                "Extraction for call %s returned %s",
-                call.id,
-                extraction.rejected_reply,
-            )
-        logger.info(
-            "Learned %d resolved case(s) from call %s",
-            len(extraction.learned),
-            call.id,
-        )
-        return EndOfCallOutcome(
-            STATUS_RECORDED,
-            call=call,
-            extraction_attempted=True,
-            learned=tuple(extraction.learned),
-        )
+        # Only a caller with a number has a profile to learn into.
+        if self._caller_profile_enabled and call.caller_number is not None:
+            payload = {"call_id": key, "agent_id": str(call.agent_id)}
+            if await self._outbox.enqueue_job(
+                JOB_LEARN_CALLER_PROFILE, payload, dedupe_key=key
+            ):
+                queued.append(JOB_LEARN_CALLER_PROFILE)
+
+        if await self._outbox.enqueue_event(
+            EVENT_CALL_RECORDED, {"call_id": key}, dedupe_key=key
+        ):
+            queued.append(EVENT_CALL_RECORDED)
+        return tuple(queued)
 
     async def _business_of(self, call: Call) -> BusinessSlug | None:
-        """The business to learn for, or None to learn in the agent's own scope."""
+        """The business to learn for, or None to learn in the agent's own scope.
+
+        Resolved here, while the call is fresh, rather than when the job
+        runs: a case belongs to the business the agent served at the time.
+        """
         try:
             business_id = await self._call_routing.resolve_business_id(call.agent_id)
         except BusinessNotAssignedError:

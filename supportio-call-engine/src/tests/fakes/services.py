@@ -11,6 +11,7 @@ from src.application.services.call_routing_service import CallRoutingService
 from src.application.services.caller_profile_service import CallerProfileService
 from src.application.services.embedding_service import EmbeddingService
 from src.application.services.knowledge_service import KnowledgeService
+from src.application.services.outbox_service import OutboxService
 from src.application.services.phone_number_service import PhoneNumberService
 from src.application.services.resolved_case_service import ResolvedCaseService
 from src.infrastructure.repositories.agent_repository import AgentRepository
@@ -20,6 +21,7 @@ from src.infrastructure.repositories.caller_profile_repository import (
     CallerProfileRepository,
 )
 from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
+from src.infrastructure.repositories.outbox_repository import OutboxRepository
 from src.infrastructure.repositories.phone_number_repository import (
     PhoneNumberRepository,
 )
@@ -32,8 +34,10 @@ from src.tests.fakes.repositories import (
     FakeCallerProfileRepository,
     FakeCallRepository,
     FakeKnowledgeRepository,
+    FakeOutboxRepository,
     FakePhoneNumberRepository,
 )
+from src.tests.fakes.transactions import FakeTransactions
 
 
 def _embeddings(provider: FakeEmbeddingProvider | None) -> EmbeddingService:
@@ -119,4 +123,19 @@ def caller_profile_service(
         repository or FakeCallerProfileRepository(),
         llm or FakeLLMProvider([NO_NAME] * 10),
         clock or FixedClock(),
+    )
+
+
+def outbox_service(
+    repository: OutboxRepository | None = None,
+    clock: FixedClock | None = None,
+    transactions: FakeTransactions | None = None,
+    *,
+    max_attempts: int = 8,
+) -> OutboxService:
+    return OutboxService(
+        repository or FakeOutboxRepository(),
+        clock or FixedClock(),
+        transactions or FakeTransactions(),
+        max_attempts=max_attempts,
     )

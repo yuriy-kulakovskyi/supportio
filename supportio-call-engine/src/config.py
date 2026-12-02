@@ -37,6 +37,22 @@ class Settings(BaseSettings):
     # reachable from outside and nothing in front of it filters these paths.
     expose_internal_endpoints: bool = True
 
+    # The outbox worker (`python -m src.worker`). How often an idle worker
+    # looks for new work, and how much it takes at once.
+    worker_poll_seconds: float = 2.0
+    worker_batch_size: int = 10
+    # How long a claimed message is held before another worker may take it
+    # over: longer than the slowest job, or a slow job would run twice.
+    worker_lease_seconds: int = 300
+    # Tries before a message is given up on and left as failed.
+    outbox_max_attempts: int = 8
+    # Touched on every loop; a health check reads its age.
+    worker_heartbeat_file: str = "/tmp/worker-heartbeat"
+    # The worker's own /metrics. Internal only: never published or tunnelled.
+    worker_metrics_port: int = 9101
+    # Warn when due work has waited this long: no worker, or one falling behind.
+    outbox_stale_warning_seconds: int = 600
+
     # "ignore": a variable this service no longer reads, left behind in an
     # existing .env, must not stop it from starting.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

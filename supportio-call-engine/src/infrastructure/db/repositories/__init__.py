@@ -13,6 +13,9 @@ from src.infrastructure.db.repositories.caller_profile_repository import (
 from src.infrastructure.db.repositories.knowledge_repository import (
     SqlAlchemyKnowledgeRepository,
 )
+from src.infrastructure.db.repositories.outbox_repository import (
+    SqlAlchemyOutboxRepository,
+)
 from src.infrastructure.db.repositories.phone_number_repository import (
     SqlAlchemyPhoneNumberRepository,
 )
@@ -23,5 +26,6 @@ __all__ = [
     "SqlAlchemyCallRepository",
     "SqlAlchemyCallerProfileRepository",
     "SqlAlchemyKnowledgeRepository",
+    "SqlAlchemyOutboxRepository",
     "SqlAlchemyPhoneNumberRepository",
 ]

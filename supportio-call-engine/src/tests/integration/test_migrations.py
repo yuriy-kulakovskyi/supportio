@@ -109,3 +109,30 @@ def test_head_downgrades_to_the_pre_phase_one_schema_and_back(scratch_database):
         _execute(scratch_database, "SELECT version_num FROM alembic_version")
     )
     assert version is not None and len(version) == 1
+
+
+# The schema before the outbox.
+BEFORE_OUTBOX = "c86a3f52b761"
+
+
+def test_the_outbox_migration_upgrades_and_downgrades(scratch_database):
+    tables = (
+        "SELECT count(*) FROM information_schema.tables WHERE table_name = 'outbox'"
+    )
+    indexes = "SELECT indexname FROM pg_indexes WHERE tablename = 'outbox'"
+
+    command.upgrade(alembic(), "head")
+    assert asyncio.run(_execute(scratch_database, tables)) == [(1,)]
+    names = {row[0] for row in asyncio.run(_execute(scratch_database, indexes)) or []}
+    assert {
+        "pk_outbox",
+        "ix_outbox_pending_available_at",
+        "ix_outbox_status",
+        "ix_outbox_pending_type_dedupe_key",
+    } <= names
+
+    command.downgrade(alembic(), BEFORE_OUTBOX)
+    assert asyncio.run(_execute(scratch_database, tables)) == [(0,)]
+
+    command.upgrade(alembic(), "head")
+    assert asyncio.run(_execute(scratch_database, tables)) == [(1,)]

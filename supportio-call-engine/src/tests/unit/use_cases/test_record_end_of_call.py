@@ -1,6 +1,4 @@
-import json
 import logging
-import uuid
 from datetime import UTC, datetime
 
 import pytest
@@ -13,44 +11,38 @@ from src.application.use_cases.record_end_of_call import (
     RecordEndOfCallUseCase,
 )
 from src.domain.entities.agent import Agent
-from src.domain.entities.bottleneck import Bottleneck
+from src.domain.entities.outbox_message import (
+    EVENT_CALL_RECORDED,
+    JOB_EXTRACT_BOTTLENECKS,
+    JOB_LEARN_CALLER_PROFILE,
+    KIND_EVENT,
+    KIND_JOB,
+    STATUS_DONE,
+    STATUS_PENDING,
+)
 from src.domain.entities.phone_number import PhoneNumber
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.phone import E164Number
 from src.tests.fakes import (
     FakeAgentRepository,
-    FakeBottleneckRepository,
-    FakeCallerProfileRepository,
     FakeCallRepository,
-    FakeLLMProvider,
+    FakeOutboxRepository,
     FakePhoneNumberRepository,
     RecordingLogContext,
 )
 from src.tests.fakes.clock import NOW
 from src.tests.fakes.services import (
-    NO_NAME,
     call_history_service,
     call_routing_service,
-    caller_profile_service,
-    resolved_case_service,
+    outbox_service,
 )
 
 DIALLED = "+380671234567"
 CALLER = "+380509998877"
 ACME = BusinessSlug("acme")
 ENDED_AT = datetime(2026, 12, 1, 12, 5, tzinfo=UTC)
-ONE_CASE = json.dumps(
-    {"cases": [{"problem": "Refund is late", "resolution": "Reissued the refund"}]}
-)
-
-
-class ExplodingBottleneckRepository(FakeBottleneckRepository):
-    """Fails the way a broken database would, after the call is saved."""
-
-    async def replace_for_call(
-        self, call_id: uuid.UUID, bottlenecks: list[Bottleneck]
-    ) -> list[Bottleneck]:
-        raise RuntimeError("database exploded")
+TRANSCRIPT = "Caller's refund was late; agent reissued it."
+ALL_FOLLOW_UP = (JOB_EXTRACT_BOTTLENECKS, JOB_LEARN_CALLER_PROFILE, EVENT_CALL_RECORDED)
 
 
 @pytest.fixture(autouse=True)
@@ -61,17 +53,17 @@ def _logger_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class World:
-    """A routed agent and everything an end-of-call report touches."""
+    """A routed agent and everything an end-of-call report touches.
+
+    There is no LLM here at all: the report must be recorded without one.
+    """
 
     def __init__(
         self,
         *,
-        replies: tuple[str, ...] = (ONE_CASE,),
         business_id: BusinessSlug | None = ACME,
         agent_active: bool = True,
-        bottlenecks: FakeBottleneckRepository | None = None,
         extraction_enabled: bool = True,
-        names: tuple[str, ...] = (NO_NAME, NO_NAME),
         caller_profile_enabled: bool = True,
     ) -> None:
         self.agent = Agent(
@@ -86,20 +78,23 @@ class World:
             ]
         )
         self.calls = FakeCallRepository()
-        self.bottlenecks = bottlenecks or FakeBottleneckRepository()
-        self.llm = FakeLLMProvider(list(replies))
+        self.outbox = FakeOutboxRepository()
         self.log_context = RecordingLogContext()
-        self.profiles = FakeCallerProfileRepository()
-        self.name_llm = FakeLLMProvider(list(names))
         self.use_case = RecordEndOfCallUseCase(
             call_routing_service(numbers, agents),
             call_history_service(self.calls),
-            resolved_case_service(self.bottlenecks, self.llm),
-            caller_profile_service(self.profiles, self.name_llm),
+            outbox_service(self.outbox),
             extraction_enabled=extraction_enabled,
             caller_profile_enabled=caller_profile_enabled,
             log_context=self.log_context,
         )
+
+    def outbox_types(self) -> list[str]:
+        return sorted(m.type for m in self.outbox.all())
+
+    def message(self, message_type: str):
+        [message] = [m for m in self.outbox.all() if m.type == message_type]
+        return message
 
 
 def report(**overrides) -> RecordEndOfCallCommand:
@@ -107,7 +102,7 @@ def report(**overrides) -> RecordEndOfCallCommand:
         "vapi_call_id": "vapi-call-1",
         "dialled_number": DIALLED,
         "caller_number": CALLER,
-        "transcript": "Caller's refund was late; agent reissued it.",
+        "transcript": TRANSCRIPT,
         "summary": "Refund reissued.",
         "ended_at": ENDED_AT,
     }
@@ -133,8 +128,9 @@ async def test_unusable_or_unroutable_report_is_ignored_and_stores_nothing(
 
     assert outcome.status == STATUS_IGNORED
     assert outcome.call is None
+    assert outcome.queued == ()
     assert world.calls.calls == {}
-    assert world.llm.prompts == []
+    assert world.outbox.all() == []
     assert world.log_context.agent_ids == []
 
 
@@ -145,6 +141,7 @@ async def test_report_for_an_inactive_agent_is_ignored():
 
     assert outcome.status == STATUS_IGNORED
     assert world.calls.calls == {}
+    assert world.outbox.all() == []
 
 
 async def test_unparseable_dialled_number_is_logged_masked(caplog):
@@ -157,8 +154,8 @@ async def test_unparseable_dialled_number_is_logged_masked(caplog):
     assert messages == ["Unparseable dialled number: +38067***9000"]
 
 
-async def test_records_the_call_then_learns_from_it():
-    world = World()
+async def test_records_one_call_plus_the_extraction_job_and_the_event():
+    world = World(caller_profile_enabled=False)
 
     outcome = await world.use_case.execute(report())
 
@@ -168,21 +165,39 @@ async def test_records_the_call_then_learns_from_it():
     assert world.calls.calls == {call.id: call}
     assert (call.agent_id, call.vapi_call_id) == (world.agent.id, "vapi-call-1")
     assert call.caller_number == E164Number(CALLER)
-    assert call.summary == "Refund reissued."
     assert call.embedding is not None
 
-    assert outcome.extraction_attempted
-    assert outcome.extraction_error is None
-    assert [b.problem for b in outcome.learned] == ["Refund is late"]
-    learned = outcome.learned[0]
-    # Provenance and scope come from the stored call and its agent's business.
-    assert (learned.call_id, learned.agent_id, learned.business_id) == (
-        call.id,
-        world.agent.id,
-        ACME,
+    assert world.outbox_types() == sorted(
+        [JOB_EXTRACT_BOTTLENECKS, EVENT_CALL_RECORDED]
     )
-    assert learned.occurred_at == ENDED_AT
-    assert world.llm.prompts[0][1] == "Refund reissued."
+    assert outcome.queued == (JOB_EXTRACT_BOTTLENECKS, EVENT_CALL_RECORDED)
+
+
+async def test_queued_rows_carry_ids_only_never_what_was_said():
+    world = World()
+
+    outcome = await world.use_case.execute(report())
+
+    assert outcome.call is not None
+    call_id, agent_id = str(outcome.call.id), str(world.agent.id)
+    extract = world.message(JOB_EXTRACT_BOTTLENECKS)
+    profile = world.message(JOB_LEARN_CALLER_PROFILE)
+    event = world.message(EVENT_CALL_RECORDED)
+
+    assert (extract.kind, profile.kind, event.kind) == (KIND_JOB, KIND_JOB, KIND_EVENT)
+    assert extract.payload == {
+        "call_id": call_id,
+        "agent_id": agent_id,
+        "business_id": "acme",
+    }
+    assert profile.payload == {"call_id": call_id, "agent_id": agent_id}
+    assert event.payload == {"call_id": call_id}
+    for message in (extract, profile, event):
+        assert message.dedupe_key == call_id
+        assert message.status == STATUS_PENDING
+        assert (message.created_at, message.available_at) == (NOW, NOW)
+        assert TRANSCRIPT not in str(message.payload)
+        assert CALLER not in str(message.payload)
 
 
 async def test_binds_the_agent_and_business_into_the_log_context():
@@ -194,74 +209,57 @@ async def test_binds_the_agent_and_business_into_the_log_context():
     assert world.log_context.business_ids == [ACME]
 
 
-async def test_an_agent_without_a_business_learns_in_its_own_scope():
+async def test_an_agent_without_a_business_queues_extraction_in_its_own_scope():
     world = World(business_id=None)
 
-    outcome = await world.use_case.execute(report())
+    await world.use_case.execute(report())
 
-    assert [b.business_id for b in outcome.learned] == [None]
+    assert world.message(JOB_EXTRACT_BOTTLENECKS).payload["business_id"] is None
     assert world.log_context.business_ids == []
 
 
-async def test_extraction_disabled_records_the_call_and_never_calls_the_llm():
-    world = World(replies=(), extraction_enabled=False)
+async def test_extraction_disabled_queues_no_extraction_job():
+    world = World(extraction_enabled=False)
 
     outcome = await world.use_case.execute(report())
 
     assert outcome.status == STATUS_RECORDED
-    assert outcome.call is not None
-    assert outcome.call.id in world.calls.calls
-    assert not outcome.extraction_attempted
-    assert outcome.learned == ()
-    assert world.llm.prompts == []
-    # Business is only looked up for extraction.
+    assert outcome.call is not None and outcome.call.id in world.calls.calls
+    assert JOB_EXTRACT_BOTTLENECKS not in world.outbox_types()
+    assert EVENT_CALL_RECORDED in world.outbox_types()
+    # The business is only looked up for extraction.
     assert world.log_context.business_ids == []
 
 
-async def test_failed_extraction_still_records_the_call(caplog):
-    world = World(bottlenecks=ExplodingBottleneckRepository())
+async def test_profile_learning_disabled_queues_no_profile_job():
+    world = World(caller_profile_enabled=False)
 
-    with caplog.at_level(logging.ERROR):
-        outcome = await world.use_case.execute(report())
+    await world.use_case.execute(report())
 
-    assert outcome.status == STATUS_RECORDED
-    assert outcome.call is not None
-    assert world.calls.calls == {outcome.call.id: outcome.call}
-    assert outcome.extraction_attempted
-    assert outcome.extraction_error == "database exploded"
-    assert outcome.learned == ()
-    assert [r.getMessage() for r in caplog.records] == [
-        f"Bottleneck extraction failed for call {outcome.call.id}"
-    ]
+    assert JOB_LEARN_CALLER_PROFILE not in world.outbox_types()
 
 
-async def test_a_failing_llm_still_records_the_call():
-    # An empty reply queue makes the fake LLM raise, like a provider outage.
-    world = World(replies=())
-
-    outcome = await world.use_case.execute(report())
-
-    assert outcome.status == STATUS_RECORDED
-    assert outcome.call is not None
-    assert outcome.call.id in world.calls.calls
-    assert outcome.extraction_error is not None
-
-
-async def test_malformed_caller_number_is_stored_without_one(caplog):
+@pytest.mark.parametrize("caller", [None, "12"])
+async def test_a_caller_without_a_usable_number_gets_no_profile_job(caller, caplog):
     world = World()
 
     with caplog.at_level(logging.WARNING):
-        outcome = await world.use_case.execute(report(caller_number="12"))
+        outcome = await world.use_case.execute(report(caller_number=caller))
 
     assert outcome.status == STATUS_RECORDED
     assert outcome.call is not None
     assert outcome.call.caller_number is None
     assert outcome.call.embedding is None
-    assert "Unparseable caller number: **" in [r.getMessage() for r in caplog.records]
+    assert world.outbox_types() == sorted(
+        [JOB_EXTRACT_BOTTLENECKS, EVENT_CALL_RECORDED]
+    )
+    if caller == "12":
+        messages = [r.getMessage() for r in caplog.records]
+        assert "Unparseable caller number: **" in messages
 
 
-async def test_redelivered_report_updates_the_same_call_and_replaces_its_cases():
-    world = World(replies=(ONE_CASE, ONE_CASE))
+async def test_a_redelivered_report_updates_the_call_and_queues_nothing_twice():
+    world = World()
 
     first = await world.use_case.execute(report())
     second = await world.use_case.execute(report(summary="Refund reissued again."))
@@ -269,10 +267,23 @@ async def test_redelivered_report_updates_the_same_call_and_replaces_its_cases()
     assert first.call is not None and second.call is not None
     assert second.call.id == first.call.id
     assert len(world.calls.calls) == 1
-    assert [b.problem for b in world.bottlenecks.bottlenecks] == ["Refund is late"]
+    assert sorted(world.outbox_types()) == sorted(ALL_FOLLOW_UP)
+    assert second.queued == ()
 
 
-async def test_logs_what_was_recorded_and_learned(caplog):
+async def test_a_redelivery_after_the_work_ran_queues_it_again():
+    world = World()
+    await world.use_case.execute(report())
+    for message in world.outbox.messages.values():
+        message.status = STATUS_DONE
+
+    second = await world.use_case.execute(report(summary="Refund reissued again."))
+
+    assert second.queued == ALL_FOLLOW_UP
+    assert len(world.outbox.all()) == 2 * len(ALL_FOLLOW_UP)
+
+
+async def test_logs_what_was_recorded_and_queued(caplog):
     world = World()
 
     with caplog.at_level(logging.INFO):
@@ -281,76 +292,9 @@ async def test_logs_what_was_recorded_and_learned(caplog):
     assert outcome.call is not None
     assert [r.getMessage() for r in caplog.records] == [
         f"Recorded call {outcome.call.id} (recallable=True, ended=-)",
-        f"Learned 1 resolved case(s) from call {outcome.call.id}",
+        f"Queued extract_bottlenecks, learn_caller_profile, call.recorded "
+        f"for call {outcome.call.id}",
     ]
-
-
-async def test_learns_the_callers_name_from_the_transcript(caplog):
-    world = World(names=('{"name": "Yuri"}',))
-
-    with caplog.at_level(logging.INFO):
-        outcome = await world.use_case.execute(
-            report(transcript="User: Hi, I'm Yuri. AI: Hello Yuri.")
-        )
-
-    assert outcome.caller_profile_updated
-    assert outcome.call is not None
-    [profile] = world.profiles.profiles.values()
-    assert (profile.agent_id, profile.caller_number, profile.name) == (
-        world.agent.id,
-        E164Number(CALLER),
-        "Yuri",
-    )
-    assert profile.created_at == NOW
-    # Read from the transcript, not the summary, which drops names.
-    assert world.name_llm.prompts[0][1] == "User: Hi, I'm Yuri. AI: Hello Yuri."
-    messages = [r.getMessage() for r in caplog.records]
-    assert f"Updated the caller profile from call {outcome.call.id}" in messages
-    assert not any("Yuri" in m for m in messages)
-
-
-async def test_a_call_without_a_name_keeps_the_name_on_file():
-    world = World(replies=(ONE_CASE, ONE_CASE), names=('{"name": "Yuri"}', NO_NAME))
-    await world.use_case.execute(report())
-
-    outcome = await world.use_case.execute(report(vapi_call_id="vapi-call-2"))
-
-    assert not outcome.caller_profile_updated
-    assert [p.name for p in world.profiles.profiles.values()] == ["Yuri"]
-
-
-async def test_an_anonymous_caller_gets_no_profile_and_no_llm_call():
-    world = World(names=())
-
-    outcome = await world.use_case.execute(report(caller_number=None))
-
-    assert outcome.status == STATUS_RECORDED
-    assert world.profiles.profiles == {}
-    assert world.name_llm.prompts == []
-
-
-async def test_a_failing_profile_step_still_records_the_call(caplog):
-    # An empty reply queue makes the fake LLM raise, like a provider outage.
-    world = World(names=())
-
-    with caplog.at_level(logging.ERROR):
-        outcome = await world.use_case.execute(report())
-
-    assert outcome.status == STATUS_RECORDED
-    assert outcome.call is not None and outcome.call.id in world.calls.calls
-    assert [b.problem for b in outcome.learned] == ["Refund is late"]
-    assert not outcome.caller_profile_updated
-    assert [r.getMessage() for r in caplog.records] == [
-        f"Caller profile learning failed for call {outcome.call.id}"
-    ]
-
-
-async def test_profile_learning_can_be_switched_off():
-    world = World(names=(), caller_profile_enabled=False)
-
-    await world.use_case.execute(report())
-
-    assert world.name_llm.prompts == []
 
 
 @pytest.mark.parametrize(
