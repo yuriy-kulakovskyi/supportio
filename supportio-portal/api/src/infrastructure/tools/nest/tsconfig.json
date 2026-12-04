@@ -18,7 +18,8 @@
       "@shared/*": ["src/shared/*"],
       "@infrastructure/*": ["src/infrastructure/*"],
       "@modules/*": ["src/modules/*"],
-      "@drizzle/*": ["src/drizzle/*"]
+      "@drizzle/*": ["src/drizzle/*"],
+      "@presentation/*": ["src/presentation/*"]
     },
     "incremental": true,
     "skipLibCheck": true,
