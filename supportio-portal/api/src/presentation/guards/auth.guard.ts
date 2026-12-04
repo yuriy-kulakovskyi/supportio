@@ -5,6 +5,7 @@ import {
   HttpException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 
@@ -20,6 +21,8 @@ type AuthenticatedRequest = Request & { user?: IUserResponse['user'] };
 
 @Injectable()
 export class AuthGuard implements CanActivate {
+  private readonly logger = new Logger(AuthGuard.name);
+
   constructor(private readonly httpService: HttpService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -38,7 +41,7 @@ export class AuthGuard implements CanActivate {
       );
     }
 
-    if (!process.env.API_KEY) {
+    if (!process.env.ALT_AUTH_API_KEY) {
       throw new InternalServerErrorException('API key is not configured');
     }
 
@@ -46,7 +49,7 @@ export class AuthGuard implements CanActivate {
       const { data } = await firstValueFrom(
         this.httpService.post<IUserResponse>(process.env.VERIFY_TOKEN_URL, {
           token,
-          api_key: process.env.API_KEY,
+          api_key: process.env.ALT_AUTH_API_KEY,
         }),
       );
 
@@ -62,8 +65,17 @@ export class AuthGuard implements CanActivate {
     } catch (error) {
       if (error instanceof HttpException) throw error;
 
-      if (isAxiosError(error)) {
+      if (isAxiosError<{ message?: string }>(error)) {
         if (error.response?.status === 401) {
+          // Alt Auth also answers 401 when our API key is wrong. That is our
+          // misconfiguration, so it must not tell the client to log in again.
+          const reason = error.response.data?.message ?? '';
+          if (/api[_ ]?key/i.test(reason)) {
+            this.logger.error(`Alt Auth rejected the API key: ${reason}`);
+            throw new InternalServerErrorException(
+              'Token verification is misconfigured',
+            );
+          }
           throw new UnauthorizedException('Invalid token');
         }
         throw new BadGatewayException('Token verification service failed');
