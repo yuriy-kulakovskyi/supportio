@@ -3,11 +3,11 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { businessAccounts } from '@drizzle/db/schema';
 import { BusinessEntity } from '@modules/business/domain/entities/business.entity';
-import { BusinessName } from '@modules/business/domain/value_objects/business-name';
-import { Email } from '@modules/business/domain/value_objects/email';
+import {
+  toEntity,
+  toRow,
+} from '@modules/business/infrastructure/db/mappers/business.mapper';
 import { BusinessRepository } from '@modules/business/infrastructure/repositories/business.repository';
-
-type BusinessRow = typeof businessAccounts.$inferSelect;
 
 export class DrizzleBusinessRepository extends BusinessRepository {
   constructor(private readonly db: NodePgDatabase) {
@@ -46,22 +46,4 @@ export class DrizzleBusinessRepository extends BusinessRepository {
       .set({ name: business.name })
       .where(eq(businessAccounts.id, business.id));
   }
-}
-
-function toEntity(row: BusinessRow): BusinessEntity {
-  return new BusinessEntity(
-    row.id,
-    row.name === null ? null : new BusinessName(row.name),
-    new Email(row.email),
-    row.createdAt,
-  );
-}
-
-function toRow(business: BusinessEntity): BusinessRow {
-  return {
-    id: business.id,
-    name: business.name,
-    email: business.email,
-    createdAt: business.createdAt,
-  };
 }

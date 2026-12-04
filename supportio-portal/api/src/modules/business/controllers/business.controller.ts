@@ -12,7 +12,10 @@ import type { Request } from 'express';
 
 import { GetMyBusinessUseCase } from '@modules/business/application/usecases/get-my-business.usecase';
 import { SyncBusinessUseCase } from '@modules/business/application/usecases/sync-business.usecase';
-import { BusinessEntity } from '@modules/business/domain/entities/business.entity';
+import {
+  BusinessDto,
+  toBusinessDto,
+} from '@modules/business/controllers/business.presenter';
 import { AuthGuard } from '@presentation/guards/auth.guard';
 import { IUserResponse } from '@shared/interfaces/user/user.interface';
 
@@ -30,33 +33,20 @@ export class BusinessController {
   // Always 200: syncing is idempotent, a repeat call creates nothing.
   @Post('sync')
   @HttpCode(HttpStatus.OK)
-  async sync(@Req() request: AuthenticatedRequest) {
+  async sync(@Req() request: AuthenticatedRequest): Promise<BusinessDto> {
     const business = await this.syncBusiness.execute({
       authUserId: request.user.user_id,
       email: request.user.email,
     });
-    return toResponse(business);
+    return toBusinessDto(business);
   }
 
   @Get('me')
-  async me(@Req() request: AuthenticatedRequest) {
+  async me(@Req() request: AuthenticatedRequest): Promise<BusinessDto> {
     const business = await this.getMyBusiness.execute(request.user.user_id);
     if (!business) {
       throw new NotFoundException('Business not found; sync it first.');
     }
-    return toResponse(business);
+    return toBusinessDto(business);
   }
-}
-
-function toResponse(business: BusinessEntity) {
-  return {
-    success: true,
-    business: {
-      id: business.id,
-      name: business.name,
-      email: business.email,
-      isOnboarded: business.isOnboarded,
-      createdAt: business.createdAt.toISOString(),
-    },
-  };
 }
