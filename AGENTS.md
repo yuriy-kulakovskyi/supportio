@@ -53,3 +53,68 @@ Every call goes down this chain one step at a time. No layer skips one, and no l
   uv run --project $T alembic -c $T/alembic.ini upgrade head
   ```
 - Every change keeps ruff, pyright and the full test suite green.
+
+
+## Architecture (supportio-portal)
+
+The portal API (`supportio-portal/api/`, NestJS + Drizzle) keeps the same layering as the call engine — domain → service → use case → controller, no skipping, no calling upwards — but uses idiomatic TypeScript/Nest solutions instead of the call engine's Python-specific ones. When a call-engine rule seems to apply here, check this section first; ask if it is not covered.
+
+### Module layout
+Each feature is a module under `src/modules/<name>/`:
+
+| Folder | Contains |
+|---|---|
+| `domain/entities/`, `domain/value_objects/`, `domain/errors/` | Entities, value objects, domain errors. No Nest, no Drizzle. |
+| `application/services/` | The **only** layer that touches repositories. |
+| `application/usecases/` | One user action each; calls services, never another use case. |
+| `application/handlers/dto/` | Zod schemas for request bodies, with the type inferred from the schema. |
+| `application/handlers/presenters/` | `toXDto(entity)`: entity → plain response DTO. |
+| `controllers/` | Controllers only: parse input, call **one** use case, return a presenter's DTO. |
+| `infrastructure/repositories/` | Repository contract as an **abstract class** (it doubles as the Nest DI token). |
+| `infrastructure/db/repositories/`, `infrastructure/db/mappers/` | Drizzle implementation; row ↔ entity mappers and the row type. |
+| `tests/unit/{domain,application}/`, `tests/fakes/`, `tests/integration/` | The module's tests; unit tests use the in-memory fakes. |
+| `<name>.module.ts` | The only place that wires the module: Drizzle repository via `useFactory`, services, use cases. |
+
+Outside modules: `src/shared/` (errors, filters, interceptors, pipes, interfaces — reusable by every module), `src/presentation/guards/`, `src/drizzle/` (schema and `db`), `src/infrastructure/` (env loading, tool configs; every concern in its own subfolder).
+
+- `src/shared/` never imports from a module. Module-specific helpers (mappers, presenters) stay inside their module.
+- Import through the aliases `@modules`, `@shared`, `@infrastructure`, `@presentation`, `@drizzle`. A new alias goes into **both** `src/infrastructure/tools/nest/tsconfig.json` and Jest's `moduleNameMapper` in `package.json`.
+- Every provider is `@Injectable()` **and** listed in its module's `providers`; boot the app once after adding one.
+
+### Errors and responses
+- Domain errors extend `DomainError` (→ 400) or `NotFoundError` (→ 404) from `@shared/errors/domain.error`. `AllExceptionsFilter` maps them; anything else is a 500 with a generic message.
+- Use cases **throw** when something is missing; they never return `null` for the controller to check. Controllers contain no error handling.
+- `HttpException`s belong to the presentation edge only (guards, pipes), never to domain or application code.
+- Controllers return plain DTOs; the global `SuccessResponseInterceptor` wraps them as `{ success: true, data }`. Errors leave as `{ success: false, statusCode, detail, title }`.
+
+### Validation
+- Client input is validated at the edge with `ZodValidationPipe` and a schema from `handlers/dto/` (`z.strictObject`, so unknown keys are rejected).
+- Schemas check **shape** only; business rules (lengths, formats, normalization) live in the value objects, in one place.
+- Don't add schemas for data we don't receive from clients.
+
+### Entities
+- Every entity has a required `createdAt`, set once by the use case with `new Date()` and passed into the entity's factory; the database has no default for it. An updated entity keeps its original `createdAt`.
+- No `Clock` port: tests freeze time with `jest.useFakeTimers().setSystemTime(...)`.
+- Don't store state that can be derived (e.g. `isOnboarded` is `name !== null`, not a column).
+
+### Business and auth
+- A business **is** an Alt Auth user: its id is the Alt Auth `user_id` (also the `business_id` the call engine sees). It is a local snapshot taken on first login by `POST /business/sync`; later syncs return it unchanged, and local edits never flow back to Alt Auth.
+- `AuthGuard` verifies the session token in Alt Auth's backend mode (`ALT_AUTH_API_KEY`), which never rotates the token. Only the frontend exchanges `login_code`s.
+
+### Logging
+- No `console.log`. Guards and infrastructure may log purely technical events with Nest's `Logger`; never log tokens, API keys or full user payloads.
+
+### Database
+- The portal has its own Postgres (`supportio-portal-postgres`, port 5434, database `supportio_portal`), separate from the call engine's.
+- A schema change: edit `src/drizzle/db/schema.ts`, run `pnpm db:generate`, review the generated SQL, commit it with the change. After pulling or generating, run `pnpm db:migrate` before starting the API.
+
+### Commands
+Run from `supportio-portal/api/`:
+```bash
+pnpm test
+pnpm lint
+npx tsc --noEmit -p tsconfig.json
+pnpm build
+pnpm db:generate && pnpm db:migrate
+```
+- Every change keeps the typecheck, lint and the full test suite green, and the app boots.
