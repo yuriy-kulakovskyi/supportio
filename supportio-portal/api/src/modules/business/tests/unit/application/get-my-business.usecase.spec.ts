@@ -1,6 +1,7 @@
 import { BusinessService } from '@modules/business/application/services/business.service';
 import { GetMyBusinessUseCase } from '@modules/business/application/usecases/get-my-business.usecase';
 import { BusinessEntity } from '@modules/business/domain/entities/business.entity';
+import { BusinessNotFoundError } from '@modules/business/domain/errors/business.errors';
 import { InMemoryBusinessRepository } from '@modules/business/tests/fakes/in-memory-business.repository';
 
 describe('GetMyBusinessUseCase', () => {
@@ -23,7 +24,9 @@ describe('GetMyBusinessUseCase', () => {
     await expect(useCase.execute('usr_1')).resolves.toBe(stored);
   });
 
-  it('returns null for a user who has not been synced', async () => {
-    await expect(useCase.execute('usr_unknown')).resolves.toBeNull();
+  it('rejects a user who has not been synced', async () => {
+    await expect(useCase.execute('usr_unknown')).rejects.toThrow(
+      BusinessNotFoundError,
+    );
   });
 });

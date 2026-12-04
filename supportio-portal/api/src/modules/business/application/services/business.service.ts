@@ -15,4 +15,9 @@ export class BusinessService {
   createIfAbsent(business: BusinessEntity): Promise<BusinessEntity> {
     return this.businesses.insertIfAbsent(business);
   }
+
+  // update business name
+  async update(business: BusinessEntity): Promise<BusinessEntity> {
+    return this.businesses.update(business).then(() => business);
+  }
 }

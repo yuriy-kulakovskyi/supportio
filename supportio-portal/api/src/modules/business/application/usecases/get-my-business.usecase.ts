@@ -2,13 +2,15 @@ import { Injectable } from '@nestjs/common';
 
 import { BusinessService } from '@modules/business/application/services/business.service';
 import { BusinessEntity } from '@modules/business/domain/entities/business.entity';
+import { BusinessNotFoundError } from '@modules/business/domain/errors/business.errors';
 
 @Injectable()
 export class GetMyBusinessUseCase {
   constructor(private readonly businesses: BusinessService) {}
 
-  // Null when the user is authenticated but has not been synced yet.
-  execute(authUserId: string): Promise<BusinessEntity | null> {
-    return this.businesses.findById(authUserId);
+  async execute(authUserId: string): Promise<BusinessEntity> {
+    const business = await this.businesses.findById(authUserId);
+    if (!business) throw new BusinessNotFoundError();
+    return business;
   }
 }

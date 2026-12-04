@@ -1,9 +1,10 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
-  NotFoundException,
+  Patch,
   Post,
   Req,
   UseGuards,
@@ -12,12 +13,18 @@ import type { Request } from 'express';
 
 import { GetMyBusinessUseCase } from '@modules/business/application/usecases/get-my-business.usecase';
 import { SyncBusinessUseCase } from '@modules/business/application/usecases/sync-business.usecase';
+import { UpdateBusinessNameUseCase } from '@modules/business/application/usecases/update-business-name.usecase';
 import {
   BusinessDto,
   toBusinessDto,
-} from '@modules/business/controllers/business.presenter';
+} from '@modules/business/application/handlers/presenters/business.presenter';
+import {
+  type UpdateBusinessNameDto,
+  updateBusinessNameSchema,
+} from '@modules/business/application/handlers/dto/update-business-name.dto';
 import { AuthGuard } from '@presentation/guards/auth.guard';
 import { IUserResponse } from '@shared/interfaces/user/user.interface';
+import { ZodValidationPipe } from '@shared/pipes/zod-validation.pipe';
 
 type AuthenticatedRequest = Request & { user: IUserResponse['user'] };
 
@@ -27,6 +34,7 @@ export class BusinessController {
   constructor(
     private readonly syncBusiness: SyncBusinessUseCase,
     private readonly getMyBusiness: GetMyBusinessUseCase,
+    private readonly updateBusinessName: UpdateBusinessNameUseCase,
   ) {}
 
   // Called by the frontend right after it exchanges the login_code.
@@ -44,9 +52,19 @@ export class BusinessController {
   @Get('me')
   async me(@Req() request: AuthenticatedRequest): Promise<BusinessDto> {
     const business = await this.getMyBusiness.execute(request.user.user_id);
-    if (!business) {
-      throw new NotFoundException('Business not found; sync it first.');
-    }
     return toBusinessDto(business);
+  }
+
+  @Patch('me/name')
+  async updateName(
+    @Req() request: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(updateBusinessNameSchema))
+    body: UpdateBusinessNameDto,
+  ): Promise<BusinessDto> {
+    const updated = await this.updateBusinessName.execute(
+      request.user.user_id,
+      body.name,
+    );
+    return toBusinessDto(updated);
   }
 }

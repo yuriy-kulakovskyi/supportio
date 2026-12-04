@@ -6,7 +6,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { DomainError } from '@shared/errors/domain.error';
+import { DomainError, NotFoundError } from '@shared/errors/domain.error';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -14,13 +14,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
 
-    // Domain rule violations are caused by the request, so they surface as 400s.
+    // Domain rule violations are caused by the request, so they surface as 4xx.
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
-        : exception instanceof DomainError
-          ? HttpStatus.BAD_REQUEST
-          : HttpStatus.INTERNAL_SERVER_ERROR;
+        : exception instanceof NotFoundError
+          ? HttpStatus.NOT_FOUND
+          : exception instanceof DomainError
+            ? HttpStatus.BAD_REQUEST
+            : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const message =
       exception instanceof HttpException

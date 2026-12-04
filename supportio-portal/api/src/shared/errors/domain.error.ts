@@ -6,3 +6,6 @@ export abstract class DomainError extends Error {
     this.name = new.target.name;
   }
 }
+
+// A domain error for a missing resource, surfaced as 404 instead of 400.
+export abstract class NotFoundError extends DomainError {}
