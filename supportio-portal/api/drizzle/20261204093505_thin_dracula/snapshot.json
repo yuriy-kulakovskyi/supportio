@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f12b20d5-28bc-4b01-aa2e-501004f95622",
+  "prevIds": [
+    "a2b5828b-504a-4ad2-a910-199fa37bad3a"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "business_account",
+        "createdAt"
+      ],
+      "writes": [
+        "s|col|public.business_account.createdAt",
+        "n|col|public.business_account.createdAt",
+        "e|col|public.business_account.createdAt"
+      ],
+      "reads": [
+        "n|tbl|public.business_account",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "business_account",
+        "name": "createdAt",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

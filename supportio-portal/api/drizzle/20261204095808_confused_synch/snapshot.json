@@ -1,0 +1,65 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3fbcdd49-53c7-4b48-a23f-138d78836e64",
+  "prevIds": [
+    "f12b20d5-28bc-4b01-aa2e-501004f95622"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "business_account",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.business_account.id.default",
+        "s|colprop|public.business_account.id.type"
+      ],
+      "reads": [
+        "n|tbl|public.business_account",
+        "n|sch|public",
+        "n|col|public.business_account.id"
+      ],
+      "sqlHash": "4a2bade9199562d6"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "business_account",
+        "name"
+      ],
+      "writes": [
+        "s|colprop|public.business_account.name.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.business_account",
+        "n|sch|public",
+        "n|col|public.business_account.name"
+      ],
+      "sqlHash": "6b069232f2b29eb7"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"business_account\",\"id\"]",
+      "set": {
+        "type": "varchar(64)",
+        "default": null
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"business_account\",\"name\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}
