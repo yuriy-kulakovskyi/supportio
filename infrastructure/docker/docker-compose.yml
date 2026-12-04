@@ -20,6 +20,25 @@ services:
       timeout: 5s
       retries: 10
 
+  # The portal API's own database, kept apart from the call engine's so each
+  # service owns its schema and migrations.
+  portal-postgres:
+    image: pgvector/pgvector:pg17
+    container_name: supportio-portal-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: supportio_portal
+    ports:
+      - "5434:5432"
+    volumes:
+      - portal_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d supportio_portal"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   # One-off: brings the schema to head, then exits. The API starts only after
   # it succeeded, so it never runs against an old schema. Migrations never run
   # inside the app itself, where several replicas could race each other.
@@ -85,3 +104,4 @@ services:
 
 volumes:
   postgres_data:
+  portal_postgres_data:
