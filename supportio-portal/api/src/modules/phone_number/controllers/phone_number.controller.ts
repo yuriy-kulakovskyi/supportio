@@ -1,12 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Post,
-  Query,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 
 import {
   type SearchAvailableNumbersDto,
@@ -69,7 +61,9 @@ export class PhoneNumberController {
   }
 
   @Get()
-  async listNumbers(@BusinessId() businessId: string): Promise<PhoneNumberDto[]> {
+  async listNumbers(
+    @BusinessId() businessId: string,
+  ): Promise<PhoneNumberDto[]> {
     const phoneNumbers = await this.listPhoneNumbersUseCase.execute(businessId);
     return phoneNumbers.map(toPhoneNumberDto);
   }
