@@ -1,0 +1,43 @@
+import { Injectable } from '@nestjs/common';
+
+import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
+import { TelephonyService } from '@modules/phone_number/application/services/telephony.service';
+import { VoiceService } from '@modules/phone_number/application/services/voice.service';
+import { PhoneNumberNotFoundError } from '@modules/phone_number/domain/errors/phone-number.errors';
+import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
+
+export interface ReleasePhoneNumberCommand {
+  businessId: string;
+  phoneNumberId: string;
+}
+
+// Gives the number back immediately, so a business can move its agent to a
+// new number without paying for two. The row is kept for billing.
+@Injectable()
+export class ReleasePhoneNumberUseCase {
+  constructor(
+    private readonly phoneNumbers: PhoneNumberService,
+    private readonly telephony: TelephonyService,
+    private readonly voice: VoiceService,
+  ) {}
+
+  async execute(
+    command: ReleasePhoneNumberCommand,
+  ): Promise<PhoneNumberEntity> {
+    const phoneNumber = await this.phoneNumbers.findActiveById(
+      command.phoneNumberId,
+      command.businessId,
+    );
+    if (!phoneNumber) throw new PhoneNumberNotFoundError();
+
+    // Marked released only after Twilio confirms, so the platform never loses
+    // track of a number it still pays for. Both steps succeed for a number
+    // that is already gone, so a failed release is safe to retry.
+    await this.voice.removeNumber(phoneNumber.vapiPhoneNumberId);
+    await this.telephony.release(phoneNumber.twilioSid);
+
+    phoneNumber.release(new Date());
+    await this.phoneNumbers.save(phoneNumber);
+    return phoneNumber;
+  }
+}

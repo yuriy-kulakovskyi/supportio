@@ -18,6 +18,13 @@ export abstract class PhoneNumberRepository {
     businessId: string,
   ): Promise<PhoneNumberEntity[]>;
 
+  // Scoped to the business, so another business's number is simply not
+  // found and ids can't be probed. Null for a released or unknown number.
+  abstract findActiveById(
+    id: string,
+    businessId: string,
+  ): Promise<PhoneNumberEntity | null>;
+
   abstract save(phoneNumber: PhoneNumberEntity): Promise<void>;
 
   // Never waits: null means another rent of the same number is in progress.

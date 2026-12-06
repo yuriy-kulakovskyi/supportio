@@ -1,4 +1,8 @@
-import { ConflictError, DomainError } from '@shared/errors/domain.error';
+import {
+  ConflictError,
+  DomainError,
+  NotFoundError,
+} from '@shared/errors/domain.error';
 
 import { SUPPORTED_COUNTRIES } from '../constants/phone-number.constants';
 
@@ -25,5 +29,11 @@ export class PhoneNumberAlreadyReleasedError extends DomainError {
 export class PhoneNumberUnavailableError extends ConflictError {
   constructor() {
     super('Phone number is not available.');
+  }
+}
+
+export class PhoneNumberNotFoundError extends NotFoundError {
+  constructor() {
+    super('Phone number not found.');
   }
 }

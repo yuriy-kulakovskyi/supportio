@@ -22,6 +22,13 @@ export class PhoneNumberService {
     return this.phoneNumbers.findActiveByBusiness(businessId);
   }
 
+  findActiveById(
+    id: string,
+    businessId: string,
+  ): Promise<PhoneNumberEntity | null> {
+    return this.phoneNumbers.findActiveById(id, businessId);
+  }
+
   save(phoneNumber: PhoneNumberEntity): Promise<void> {
     return this.phoneNumbers.save(phoneNumber);
   }

@@ -22,7 +22,18 @@ export class InMemoryPhoneNumberRepository extends PhoneNumberRepository {
     return Promise.resolve(active);
   }
 
+  findActiveById(
+    id: string,
+    businessId: string,
+  ): Promise<PhoneNumberEntity | null> {
+    const row = this.rows.get(id);
+    const active = row && row.businessId === businessId && !row.isReleased;
+    return Promise.resolve(active ? row : null);
+  }
+
   save(phoneNumber: PhoneNumberEntity): Promise<void> {
+    // Like the database: a stored release date is never overwritten.
+    if (this.rows.get(phoneNumber.id)?.isReleased) return Promise.resolve();
     this.rows.set(phoneNumber.id, phoneNumber);
     return Promise.resolve();
   }

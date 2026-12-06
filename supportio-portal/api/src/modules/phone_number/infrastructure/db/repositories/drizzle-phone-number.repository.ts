@@ -13,6 +13,10 @@ import {
   PhoneNumberRepository,
 } from '@modules/phone_number/infrastructure/repositories/phone-number.repository';
 
+// The id column is a uuid: anything else can't exist, and Postgres would
+// reject it with an error instead of finding nothing.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Prefixed so these advisory locks can't collide with locks other modules take.
 const LOCK_KEY = `hashtextextended('phone_number:' || $1, 0)`;
 
@@ -49,9 +53,30 @@ export class DrizzlePhoneNumberRepository extends PhoneNumberRepository {
     return rows.map(toEntity);
   }
 
+  async findActiveById(
+    id: string,
+    businessId: string,
+  ): Promise<PhoneNumberEntity | null> {
+    if (!UUID.test(id)) return null;
+
+    const [row] = await this.db
+      .select()
+      .from(phoneNumbers)
+      .where(
+        and(
+          eq(phoneNumbers.id, id),
+          eq(phoneNumbers.businessId, businessId),
+          isNull(phoneNumbers.releasedAt),
+        ),
+      )
+      .limit(1);
+    return row ? toEntity(row) : null;
+  }
+
   // Inserts a new rent or records the release of a stored one; nothing else
   // changes after a rent. A second active row for the same number still
   // fails on the unique index, so a double rent is never saved silently.
+  // The first release date wins, since billing charges up to it.
   async save(phoneNumber: PhoneNumberEntity): Promise<void> {
     await this.db
       .insert(phoneNumbers)
@@ -59,6 +84,7 @@ export class DrizzlePhoneNumberRepository extends PhoneNumberRepository {
       .onConflictDoUpdate({
         target: phoneNumbers.id,
         set: { releasedAt: phoneNumber.releasedAt },
+        setWhere: isNull(phoneNumbers.releasedAt),
       });
   }
 

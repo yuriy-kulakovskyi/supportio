@@ -5,6 +5,7 @@ export interface PhoneNumberDto {
   number: string;
   rentedAt: string;
   createdAt: string;
+  releasedAt?: string | null;
 }
 
 export function toPhoneNumberDto(
@@ -15,5 +16,6 @@ export function toPhoneNumberDto(
     number: phoneNumber.number,
     rentedAt: phoneNumber.rentedAt.toISOString(),
     createdAt: phoneNumber.createdAt.toISOString(),
+    releasedAt: phoneNumber.releasedAt?.toISOString() ?? null,
   };
 }
