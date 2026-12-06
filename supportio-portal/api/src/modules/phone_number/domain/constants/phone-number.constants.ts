@@ -1,6 +1,5 @@
-// Countries businesses can rent numbers in. Some (UA) need a Twilio regulatory
-// bundle before a number can be bought.
-export const SUPPORTED_COUNTRIES = ['US', 'CA', 'UA'] as const;
+// Countries businesses can rent numbers in.
+export const SUPPORTED_COUNTRIES = ['US', 'CA'] as const;
 export type SupportedCountry = (typeof SUPPORTED_COUNTRIES)[number];
 
 // Twilio applies the AreaCode filter only within the North American plan.

@@ -38,23 +38,7 @@ describe('NumberSearchCriteria', () => {
     expect(criteria.contains).toBeNull();
   });
 
-  it('accepts Ukraine with a search pattern', () => {
-    const criteria = new NumberSearchCriteria({
-      country: 'ua',
-      contains: '044',
-    });
-
-    expect(criteria.country).toBe('UA');
-    expect(criteria.contains).toBe('044');
-  });
-
-  it('rejects an area code outside the US and Canada', () => {
-    expect(
-      () => new NumberSearchCriteria({ country: 'UA', areaCode: '044' }),
-    ).toThrow(InvalidNumberSearchError);
-  });
-
-  it.each(['GB', 'PL', 'USA', ''])('rejects the country %p', (country) => {
+  it.each(['GB', 'UA', 'USA', ''])('rejects the country %p', (country) => {
     expect(() => new NumberSearchCriteria({ country })).toThrow(
       UnsupportedCountryError,
     );

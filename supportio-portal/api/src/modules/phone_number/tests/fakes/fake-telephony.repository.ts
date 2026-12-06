@@ -1,8 +1,8 @@
 import { AvailablePhoneNumber } from '@modules/phone_number/domain/value_objects/available-phone-number';
 import { NumberSearchCriteria } from '@modules/phone_number/domain/value_objects/number-search-criteria';
-import { TelephonyProvider } from '@modules/phone_number/infrastructure/telephony/telephony.provider';
+import { TelephonyRepository } from '@modules/phone_number/infrastructure/repositories/telephony.repository';
 
-export class FakeTelephonyProvider extends TelephonyProvider {
+export class FakeTelephonyRepository extends TelephonyRepository {
   available: AvailablePhoneNumber[] = [];
   readonly searches: NumberSearchCriteria[] = [];
 
