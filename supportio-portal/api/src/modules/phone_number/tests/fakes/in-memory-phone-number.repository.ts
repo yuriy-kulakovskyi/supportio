@@ -15,7 +15,7 @@ export class InMemoryPhoneNumberRepository extends PhoneNumberRepository {
     return Promise.resolve(active ?? null);
   }
 
-  insert(phoneNumber: PhoneNumberEntity): Promise<void> {
+  save(phoneNumber: PhoneNumberEntity): Promise<void> {
     this.rows.set(phoneNumber.id, phoneNumber);
     return Promise.resolve();
   }

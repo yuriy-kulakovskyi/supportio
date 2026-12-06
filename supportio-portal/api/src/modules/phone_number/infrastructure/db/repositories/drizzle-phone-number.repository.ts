@@ -35,8 +35,17 @@ export class DrizzlePhoneNumberRepository extends PhoneNumberRepository {
     return row ? toEntity(row) : null;
   }
 
-  async insert(phoneNumber: PhoneNumberEntity): Promise<void> {
-    await this.db.insert(phoneNumbers).values(toRow(phoneNumber));
+  // Inserts a new rent or records the release of a stored one; nothing else
+  // changes after a rent. A second active row for the same number still
+  // fails on the unique index, so a double rent is never saved silently.
+  async save(phoneNumber: PhoneNumberEntity): Promise<void> {
+    await this.db
+      .insert(phoneNumbers)
+      .values(toRow(phoneNumber))
+      .onConflictDoUpdate({
+        target: phoneNumbers.id,
+        set: { releasedAt: phoneNumber.releasedAt },
+      });
   }
 
   // A session lock on a dedicated connection: it survives the slow Twilio and

@@ -12,7 +12,7 @@ export abstract class PhoneNumberRepository {
     number: string,
   ): Promise<PhoneNumberEntity | null>;
 
-  abstract insert(phoneNumber: PhoneNumberEntity): Promise<void>;
+  abstract save(phoneNumber: PhoneNumberEntity): Promise<void>;
 
   // Never waits: null means another rent of the same number is in progress.
   abstract tryLockNumber(number: string): Promise<NumberLock | null>;
