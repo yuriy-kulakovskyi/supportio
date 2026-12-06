@@ -15,6 +15,13 @@ export class InMemoryPhoneNumberRepository extends PhoneNumberRepository {
     return Promise.resolve(active ?? null);
   }
 
+  findActiveByBusiness(businessId: string): Promise<PhoneNumberEntity[]> {
+    const active = [...this.rows.values()]
+      .filter((row) => row.businessId === businessId && !row.isReleased)
+      .sort((a, b) => b.rentedAt.getTime() - a.rentedAt.getTime());
+    return Promise.resolve(active);
+  }
+
   save(phoneNumber: PhoneNumberEntity): Promise<void> {
     this.rows.set(phoneNumber.id, phoneNumber);
     return Promise.resolve();

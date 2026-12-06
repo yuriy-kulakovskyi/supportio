@@ -6,6 +6,7 @@ import { BusinessModule } from '@modules/business/business.module';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { TelephonyService } from '@modules/phone_number/application/services/telephony.service';
 import { VoiceService } from '@modules/phone_number/application/services/voice.service';
+import { ListPhoneNumbersUseCase } from '@modules/phone_number/application/usecases/list-phone-numbers.usecase';
 import { RentPhoneNumberUseCase } from '@modules/phone_number/application/usecases/rent-phone-number.usecase';
 import { SearchAvailableNumbersUseCase } from '@modules/phone_number/application/usecases/search-available-numbers.usecase';
 import { PhoneNumberController } from '@modules/phone_number/controllers/phone_number.controller';
@@ -57,6 +58,7 @@ function requireEnv(name: string): string {
     VoiceService,
     SearchAvailableNumbersUseCase,
     RentPhoneNumberUseCase,
+    ListPhoneNumbersUseCase,
   ],
 })
 export class PhoneNumberModule {}

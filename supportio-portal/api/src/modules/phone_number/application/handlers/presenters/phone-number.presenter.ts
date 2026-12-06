@@ -7,7 +7,9 @@ export interface PhoneNumberDto {
   createdAt: string;
 }
 
-export function toPhoneNumberDto(phoneNumber: PhoneNumberEntity): PhoneNumberDto {
+export function toPhoneNumberDto(
+  phoneNumber: PhoneNumberEntity,
+): PhoneNumberDto {
   return {
     id: phoneNumber.id,
     number: phoneNumber.number,

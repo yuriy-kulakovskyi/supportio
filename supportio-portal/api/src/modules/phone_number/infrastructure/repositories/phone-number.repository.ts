@@ -12,6 +12,12 @@ export abstract class PhoneNumberRepository {
     number: string,
   ): Promise<PhoneNumberEntity | null>;
 
+  // The numbers the business holds now, newest rent first. Released numbers
+  // are kept for billing but never listed.
+  abstract findActiveByBusiness(
+    businessId: string,
+  ): Promise<PhoneNumberEntity[]>;
+
   abstract save(phoneNumber: PhoneNumberEntity): Promise<void>;
 
   // Never waits: null means another rent of the same number is in progress.

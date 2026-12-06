@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 
 import {
   type SearchAvailableNumbersDto,
@@ -21,6 +29,7 @@ import {
 
 import { SearchAvailableNumbersUseCase } from '@modules/phone_number/application/usecases/search-available-numbers.usecase';
 import { RentPhoneNumberUseCase } from '@modules/phone_number/application/usecases/rent-phone-number.usecase';
+import { ListPhoneNumbersUseCase } from '@modules/phone_number/application/usecases/list-phone-numbers.usecase';
 
 import { AuthGuard } from '@presentation/guards/auth.guard';
 import { ZodValidationPipe } from '@shared/pipes/zod-validation.pipe';
@@ -33,6 +42,7 @@ export class PhoneNumberController {
   constructor(
     private readonly searchAvailableNumbers: SearchAvailableNumbersUseCase,
     private readonly rentNumberUseCase: RentPhoneNumberUseCase,
+    private readonly listPhoneNumbersUseCase: ListPhoneNumbersUseCase,
   ) {}
 
   @Get('available')
@@ -44,7 +54,7 @@ export class PhoneNumberController {
     return numbers.map(toAvailableNumberDto);
   }
 
-  @Post("/")
+  @Post()
   async rentNumber(
     @Body(new ZodValidationPipe(rentNumberSchema))
     body: RentNumberDto,
@@ -56,5 +66,11 @@ export class PhoneNumberController {
       number: body.number,
     });
     return toPhoneNumberDto(phoneNumber);
+  }
+
+  @Get()
+  async listNumbers(@BusinessId() businessId: string): Promise<PhoneNumberDto[]> {
+    const phoneNumbers = await this.listPhoneNumbersUseCase.execute(businessId);
+    return phoneNumbers.map(toPhoneNumberDto);
   }
 }

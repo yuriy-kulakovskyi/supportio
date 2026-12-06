@@ -18,6 +18,10 @@ export class PhoneNumberService {
     return this.phoneNumbers.findActiveByNumber(number);
   }
 
+  findActiveByBusiness(businessId: string): Promise<PhoneNumberEntity[]> {
+    return this.phoneNumbers.findActiveByBusiness(businessId);
+  }
+
   save(phoneNumber: PhoneNumberEntity): Promise<void> {
     return this.phoneNumbers.save(phoneNumber);
   }

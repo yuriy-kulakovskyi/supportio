@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
@@ -33,6 +33,20 @@ export class DrizzlePhoneNumberRepository extends PhoneNumberRepository {
       )
       .limit(1);
     return row ? toEntity(row) : null;
+  }
+
+  async findActiveByBusiness(businessId: string): Promise<PhoneNumberEntity[]> {
+    const rows = await this.db
+      .select()
+      .from(phoneNumbers)
+      .where(
+        and(
+          eq(phoneNumbers.businessId, businessId),
+          isNull(phoneNumbers.releasedAt),
+        ),
+      )
+      .orderBy(desc(phoneNumbers.rentedAt));
+    return rows.map(toEntity);
   }
 
   // Inserts a new rent or records the release of a stored one; nothing else
