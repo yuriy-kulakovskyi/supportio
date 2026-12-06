@@ -8,7 +8,9 @@ import { PhoneNumberController } from '@modules/phone_number/controllers/phone_n
 import { DrizzlePhoneNumberRepository } from '@modules/phone_number/infrastructure/db/repositories/drizzle-phone-number.repository';
 import { PhoneNumberRepository } from '@modules/phone_number/infrastructure/repositories/phone-number.repository';
 import { TelephonyRepository } from '@modules/phone_number/infrastructure/repositories/telephony.repository';
+import { VoiceRepository } from '@modules/phone_number/infrastructure/repositories/voice.repository';
 import { TwilioTelephonyRepository } from '@modules/phone_number/infrastructure/twilio/twilio-telephony.repository';
+import { VapiVoiceRepository } from '@modules/phone_number/infrastructure/vapi/vapi-voice.repository';
 
 // Fails at boot, so missing credentials never surface later as 502s.
 function requireEnv(name: string): string {
@@ -18,7 +20,7 @@ function requireEnv(name: string): string {
 }
 
 @Module({
-  // HttpModule backs the AuthGuard and the Twilio adapter.
+  // HttpModule backs the AuthGuard and the Twilio and Vapi adapters.
   imports: [HttpModule],
   controllers: [PhoneNumberController],
   providers: [
@@ -35,6 +37,15 @@ function requireEnv(name: string): string {
           requireEnv('TWILIO_ACCOUNT_SID'),
           requireEnv('TWILIO_AUTH_TOKEN'),
         ),
+    },
+    {
+      provide: VoiceRepository,
+      inject: [HttpService],
+      useFactory: (http: HttpService) =>
+        new VapiVoiceRepository(http, requireEnv('VAPI_API_KEY'), {
+          accountSid: requireEnv('TWILIO_ACCOUNT_SID'),
+          authToken: requireEnv('TWILIO_AUTH_TOKEN'),
+        }),
     },
     TelephonyService,
     SearchAvailableNumbersUseCase,
