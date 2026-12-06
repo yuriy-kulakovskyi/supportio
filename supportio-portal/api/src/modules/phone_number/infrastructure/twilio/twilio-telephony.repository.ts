@@ -91,6 +91,11 @@ export class TwilioTelephonyRepository extends TelephonyRepository {
       await firstValueFrom(this.http.delete(url, { auth: this.auth }));
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 404) return;
+      // The platform keeps paying for a number nobody releases, so whoever
+      // runs the account has to be able to find it.
+      this.logger.error(
+        `Twilio number ${providerId} was not released; release it manually`,
+      );
       throw this.unavailable('a number release', error);
     }
   }

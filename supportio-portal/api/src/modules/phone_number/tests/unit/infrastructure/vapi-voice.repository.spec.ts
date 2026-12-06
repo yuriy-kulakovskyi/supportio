@@ -1,4 +1,5 @@
 import { HttpService } from '@nestjs/axios';
+import { Logger } from '@nestjs/common';
 import { AxiosError, AxiosResponse } from 'axios';
 import { of, throwError } from 'rxjs';
 
@@ -79,11 +80,16 @@ describe('VapiVoiceRepository', () => {
     await expect(repository.removeNumber('vapi_1')).resolves.toBeUndefined();
   });
 
-  it('reports Vapi as unavailable when a removal fails', async () => {
+  it('reports Vapi as unavailable when a removal fails and logs the id for manual cleanup', async () => {
+    const log = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     del.mockReturnValue(throwError(() => failure(500)));
 
     await expect(repository.removeNumber('vapi_1')).rejects.toThrow(
       UpstreamUnavailableError,
     );
+    expect(log).toHaveBeenCalledWith(
+      'Vapi number vapi_1 was not removed; remove it manually',
+    );
+    log.mockRestore();
   });
 });

@@ -1,4 +1,5 @@
 import { HttpService } from '@nestjs/axios';
+import { Logger } from '@nestjs/common';
 import { AxiosError, AxiosHeaders, AxiosResponse } from 'axios';
 import { of, throwError } from 'rxjs';
 
@@ -162,11 +163,16 @@ describe('TwilioTelephonyRepository', () => {
     await expect(repository.release('PN1')).resolves.toBeUndefined();
   });
 
-  it('reports Twilio as unavailable when a release fails', async () => {
+  it('reports Twilio as unavailable when a release fails and logs the SID for manual cleanup', async () => {
+    const log = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     del.mockReturnValue(throwError(() => failure(503)));
 
     await expect(repository.release('PN1')).rejects.toThrow(
       UpstreamUnavailableError,
     );
+    expect(log).toHaveBeenCalledWith(
+      'Twilio number PN1 was not released; release it manually',
+    );
+    log.mockRestore();
   });
 });

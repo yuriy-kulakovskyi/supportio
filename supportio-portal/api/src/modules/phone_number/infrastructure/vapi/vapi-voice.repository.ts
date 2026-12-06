@@ -58,6 +58,10 @@ export class VapiVoiceRepository extends VoiceRepository {
       );
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 404) return;
+      // A number left in Vapi still answers calls with no owner behind it.
+      this.logger.error(
+        `Vapi number ${voiceId} was not removed; remove it manually`,
+      );
       throw this.unavailable('a number removal', error);
     }
   }
