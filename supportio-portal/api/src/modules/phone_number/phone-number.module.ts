@@ -1,9 +1,12 @@
 import { HttpModule, HttpService } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 
+import { db } from '@drizzle/index';
 import { TelephonyService } from '@modules/phone_number/application/services/telephony.service';
 import { SearchAvailableNumbersUseCase } from '@modules/phone_number/application/usecases/search-available-numbers.usecase';
 import { PhoneNumberController } from '@modules/phone_number/controllers/phone_number.controller';
+import { DrizzlePhoneNumberRepository } from '@modules/phone_number/infrastructure/db/repositories/drizzle-phone-number.repository';
+import { PhoneNumberRepository } from '@modules/phone_number/infrastructure/repositories/phone-number.repository';
 import { TelephonyRepository } from '@modules/phone_number/infrastructure/repositories/telephony.repository';
 import { TwilioTelephonyRepository } from '@modules/phone_number/infrastructure/twilio/twilio-telephony.repository';
 
@@ -19,6 +22,10 @@ function requireEnv(name: string): string {
   imports: [HttpModule],
   controllers: [PhoneNumberController],
   providers: [
+    {
+      provide: PhoneNumberRepository,
+      useFactory: () => new DrizzlePhoneNumberRepository(db, db.$client),
+    },
     {
       provide: TelephonyRepository,
       inject: [HttpService],

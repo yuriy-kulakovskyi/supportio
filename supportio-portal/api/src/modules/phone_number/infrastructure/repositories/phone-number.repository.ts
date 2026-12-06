@@ -1,0 +1,19 @@
+import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
+
+// Held while a number is being rented, so two rents of the same number never
+// buy it twice. Releasing it is the caller's job, always in a `finally`.
+export interface NumberLock {
+  release(): Promise<void>;
+}
+
+export abstract class PhoneNumberRepository {
+  // Null when nobody holds the number right now; released numbers don't count.
+  abstract findActiveByNumber(
+    number: string,
+  ): Promise<PhoneNumberEntity | null>;
+
+  abstract insert(phoneNumber: PhoneNumberEntity): Promise<void>;
+
+  // Never waits: null means another rent of the same number is in progress.
+  abstract tryLockNumber(number: string): Promise<NumberLock | null>;
+}
