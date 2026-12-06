@@ -27,6 +27,7 @@
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
     "@nestjs/platform-express": "^11.0.1",
+    "@nestjs/throttler": "^6.8.0",
     "axios": "^1.22.0",
     "dotenv": "^18.0.10",
     "drizzle-orm": "1.0.0-rc.6",
@@ -75,7 +76,8 @@
       "^@shared/(.*)$": "<rootDir>/shared/$1",
       "^@infrastructure/(.*)$": "<rootDir>/infrastructure/$1",
       "^@modules/(.*)$": "<rootDir>/modules/$1",
-      "^@drizzle/(.*)$": "<rootDir>/drizzle/$1"
+      "^@drizzle/(.*)$": "<rootDir>/drizzle/$1",
+      "^@presentation/(.*)$": "<rootDir>/presentation/$1"
     },
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {

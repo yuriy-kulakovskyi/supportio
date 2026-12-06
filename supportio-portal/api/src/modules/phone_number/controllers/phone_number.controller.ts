@@ -9,6 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { Throttle } from '@nestjs/throttler';
+
 import {
   type SearchAvailableNumbersDto,
   searchAvailableNumbersSchema,
@@ -38,8 +40,17 @@ import { ZodValidationPipe } from '@shared/pipes/zod-validation.pipe';
 
 import { BusinessId } from '@presentation/decorators/business-id.decorator';
 
+import { BusinessThrottlerGuard } from '@presentation/guards/business-throttler.guard';
+
+import {
+  RELEASE_NUMBER_THROTTLE,
+  RENT_NUMBER_THROTTLE,
+  SEARCH_NUMBERS_THROTTLE,
+} from '@presentation/constants/rate-limit.constants';
+
 @Controller('phone-numbers')
-@UseGuards(AuthGuard)
+// AuthGuard first: the throttler counts per business, which AuthGuard resolves.
+@UseGuards(AuthGuard, BusinessThrottlerGuard)
 export class PhoneNumberController {
   constructor(
     private readonly searchAvailableNumbers: SearchAvailableNumbersUseCase,
@@ -49,6 +60,7 @@ export class PhoneNumberController {
   ) {}
 
   @Get('available')
+  @Throttle(SEARCH_NUMBERS_THROTTLE)
   async getAvailableNumbers(
     @Query(new ZodValidationPipe(searchAvailableNumbersSchema))
     query: SearchAvailableNumbersDto,
@@ -58,6 +70,7 @@ export class PhoneNumberController {
   }
 
   @Post()
+  @Throttle(RENT_NUMBER_THROTTLE)
   async rentNumber(
     @Body(new ZodValidationPipe(rentNumberSchema))
     body: RentNumberDto,
@@ -80,6 +93,7 @@ export class PhoneNumberController {
   }
 
   @Delete(':id')
+  @Throttle(RELEASE_NUMBER_THROTTLE)
   async releaseNumber(
     @BusinessId() businessId: string,
     @Param('id') phoneNumberId: string,

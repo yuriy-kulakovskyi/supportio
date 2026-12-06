@@ -23,13 +23,15 @@ import {
   updateBusinessNameSchema,
 } from '@modules/business/application/handlers/dto/update-business-name.dto';
 import { AuthGuard } from '@presentation/guards/auth.guard';
+import { BusinessThrottlerGuard } from '@presentation/guards/business-throttler.guard';
 import { IUserResponse } from '@shared/interfaces/user/user.interface';
 import { ZodValidationPipe } from '@shared/pipes/zod-validation.pipe';
 
 type AuthenticatedRequest = Request & { user: IUserResponse['user'] };
 
 @Controller('business')
-@UseGuards(AuthGuard)
+// AuthGuard first: the throttler counts per business, which AuthGuard resolves.
+@UseGuards(AuthGuard, BusinessThrottlerGuard)
 export class BusinessController {
   constructor(
     private readonly syncBusiness: SyncBusinessUseCase,

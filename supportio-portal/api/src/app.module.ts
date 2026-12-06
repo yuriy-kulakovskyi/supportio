@@ -1,14 +1,35 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 import { BusinessModule } from '@modules/business/business.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
+import {
+  BUSINESS_LIMIT,
+  BUSINESS_THROTTLER,
+  IP_LIMIT,
+  IP_THROTTLER,
+  RATE_LIMIT_WINDOW_MS,
+} from '@presentation/constants/rate-limit.constants';
+import { IpThrottlerGuard } from '@presentation/guards/ip-throttler.guard';
 import { AllExceptionsFilter } from '@shared/filters/all-exceptions.filter';
 import { SuccessResponseInterceptor } from '@shared/interceptors/success-response.interceptor';
 
 @Module({
-  imports: [BusinessModule, PhoneNumberModule],
+  imports: [
+    ThrottlerModule.forRoot([
+      { name: IP_THROTTLER, ttl: RATE_LIMIT_WINDOW_MS, limit: IP_LIMIT },
+      {
+        name: BUSINESS_THROTTLER,
+        ttl: RATE_LIMIT_WINDOW_MS,
+        limit: BUSINESS_LIMIT,
+      },
+    ]),
+    BusinessModule,
+    PhoneNumberModule,
+  ],
   providers: [
+    { provide: APP_GUARD, useClass: IpThrottlerGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_INTERCEPTOR, useClass: SuccessResponseInterceptor },
   ],
