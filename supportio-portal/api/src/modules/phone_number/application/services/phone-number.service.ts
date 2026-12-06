@@ -1,0 +1,24 @@
+import { Injectable } from '@nestjs/common';
+
+import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
+import {
+  NumberLock,
+  PhoneNumberRepository,
+} from '@modules/phone_number/infrastructure/repositories/phone-number.repository';
+
+@Injectable()
+export class PhoneNumberService {
+  constructor(private readonly phoneNumbers: PhoneNumberRepository) {}
+
+  tryLock(number: string): Promise<NumberLock | null> {
+    return this.phoneNumbers.tryLockNumber(number);
+  }
+
+  findActiveByNumber(number: string): Promise<PhoneNumberEntity | null> {
+    return this.phoneNumbers.findActiveByNumber(number);
+  }
+
+  save(phoneNumber: PhoneNumberEntity): Promise<void> {
+    return this.phoneNumbers.save(phoneNumber);
+  }
+}

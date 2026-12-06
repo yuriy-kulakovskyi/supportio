@@ -13,4 +13,12 @@ export class TelephonyService {
   ): Promise<AvailablePhoneNumber[]> {
     return this.telephonyRepository.searchAvailable(criteria);
   }
+
+  purchase(number: string): Promise<string | null> {
+    return this.telephonyRepository.purchase(number);
+  }
+
+  release(providerId: string): Promise<void> {
+    return this.telephonyRepository.release(providerId);
+  }
 }

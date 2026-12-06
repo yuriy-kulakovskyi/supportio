@@ -6,7 +6,11 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { DomainError, NotFoundError } from '@shared/errors/domain.error';
+import {
+  ConflictError,
+  DomainError,
+  NotFoundError,
+} from '@shared/errors/domain.error';
 import { UpstreamUnavailableError } from '@shared/errors/upstream.error';
 
 @Catch()
@@ -21,11 +25,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? exception.getStatus()
         : exception instanceof NotFoundError
           ? HttpStatus.NOT_FOUND
-          : exception instanceof DomainError
-            ? HttpStatus.BAD_REQUEST
-            : exception instanceof UpstreamUnavailableError
-              ? HttpStatus.BAD_GATEWAY
-              : HttpStatus.INTERNAL_SERVER_ERROR;
+          : exception instanceof ConflictError
+            ? HttpStatus.CONFLICT
+            : exception instanceof DomainError
+              ? HttpStatus.BAD_REQUEST
+              : exception instanceof UpstreamUnavailableError
+                ? HttpStatus.BAD_GATEWAY
+                : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const message =
       exception instanceof HttpException

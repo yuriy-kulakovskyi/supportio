@@ -2,7 +2,11 @@ import { HttpModule, HttpService } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 
 import { db } from '@drizzle/index';
+import { BusinessModule } from '@modules/business/business.module';
+import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { TelephonyService } from '@modules/phone_number/application/services/telephony.service';
+import { VoiceService } from '@modules/phone_number/application/services/voice.service';
+import { RentPhoneNumberUseCase } from '@modules/phone_number/application/usecases/rent-phone-number.usecase';
 import { SearchAvailableNumbersUseCase } from '@modules/phone_number/application/usecases/search-available-numbers.usecase';
 import { PhoneNumberController } from '@modules/phone_number/controllers/phone_number.controller';
 import { DrizzlePhoneNumberRepository } from '@modules/phone_number/infrastructure/db/repositories/drizzle-phone-number.repository';
@@ -20,8 +24,9 @@ function requireEnv(name: string): string {
 }
 
 @Module({
-  // HttpModule backs the AuthGuard and the Twilio and Vapi adapters.
-  imports: [HttpModule],
+  // HttpModule backs the AuthGuard and the Twilio and Vapi adapters;
+  // BusinessModule lets a rent check that the business exists.
+  imports: [HttpModule, BusinessModule],
   controllers: [PhoneNumberController],
   providers: [
     {
@@ -47,8 +52,11 @@ function requireEnv(name: string): string {
           authToken: requireEnv('TWILIO_AUTH_TOKEN'),
         }),
     },
+    PhoneNumberService,
     TelephonyService,
+    VoiceService,
     SearchAvailableNumbersUseCase,
+    RentPhoneNumberUseCase,
   ],
 })
 export class PhoneNumberModule {}

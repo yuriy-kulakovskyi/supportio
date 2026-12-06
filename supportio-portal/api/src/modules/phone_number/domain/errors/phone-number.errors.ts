@@ -1,4 +1,4 @@
-import { DomainError } from '@shared/errors/domain.error';
+import { ConflictError, DomainError } from '@shared/errors/domain.error';
 
 import { SUPPORTED_COUNTRIES } from '../constants/phone-number.constants';
 
@@ -17,5 +17,13 @@ export class InvalidPhoneNumberError extends DomainError {}
 export class PhoneNumberAlreadyReleasedError extends DomainError {
   constructor() {
     super('Phone number is already released.');
+  }
+}
+
+// Covers every way a number can be taken: rented here, being rented right
+// now, or bought by someone outside the platform.
+export class PhoneNumberUnavailableError extends ConflictError {
+  constructor() {
+    super('Phone number is not available.');
   }
 }

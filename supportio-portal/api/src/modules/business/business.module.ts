@@ -24,5 +24,7 @@ import { BusinessRepository } from '@modules/business/infrastructure/repositorie
     GetMyBusinessUseCase,
     UpdateBusinessNameUseCase,
   ],
+  // Other modules check that a business exists before acting for it.
+  exports: [BusinessService],
 })
 export class BusinessModule {}

@@ -9,3 +9,7 @@ export abstract class DomainError extends Error {
 
 // A domain error for a missing resource, surfaced as 404 instead of 400.
 export abstract class NotFoundError extends DomainError {}
+
+// A domain error for a request that clashes with the current state (e.g. a
+// resource someone else already holds), surfaced as 409.
+export abstract class ConflictError extends DomainError {}
