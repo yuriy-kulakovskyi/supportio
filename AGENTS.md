@@ -107,6 +107,7 @@ Outside modules: `src/shared/` (errors, filters, interceptors, pipes, interfaces
 ### Database
 - The portal has its own Postgres (`supportio-portal-postgres`, port 5434, database `supportio_portal`), separate from the call engine's.
 - A schema change: edit `src/drizzle/db/schema.ts`, run `pnpm db:generate`, review the generated SQL, commit it with the change. After pulling or generating, run `pnpm db:migrate` before starting the API.
+- Every date column is `timestamp({ withTimezone: true })`, so every reader (not only Drizzle) sees the same instant. When converting an existing column, edit the generated SQL to `USING "<column>" AT TIME ZONE 'UTC'`; Drizzle's default cast reads stored values in the session's time zone.
 
 ### Commands
 Run from `supportio-portal/api/`:

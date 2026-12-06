@@ -12,7 +12,7 @@ export const businessAccounts = pgTable('business_account', {
   id: varchar({ length: 64 }).primaryKey(),
   name: varchar({ length: 255 }),
   email: varchar({ length: 254 }).notNull().unique(),
-  createdAt: timestamp().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull(),
 });
 
 export const phoneNumbers = pgTable(
@@ -25,9 +25,9 @@ export const phoneNumbers = pgTable(
     number: varchar({ length: 16 }).notNull(),
     twilioSid: varchar({ length: 64 }).notNull().unique(),
     vapiPhoneNumberId: varchar({ length: 64 }).notNull(),
-    rentedAt: timestamp().notNull(),
-    createdAt: timestamp().notNull(),
-    releasedAt: timestamp(),
+    rentedAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    releasedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     // Released rows stay for billing, so a number is unique only while rented

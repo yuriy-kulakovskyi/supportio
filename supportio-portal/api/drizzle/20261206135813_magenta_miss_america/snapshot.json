@@ -1,0 +1,117 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6bbd11a8-2aaa-4777-8cdd-e34f8df56b41",
+  "prevIds": [
+    "f64d8313-c0cd-4ec9-ba11-2a0e809bd204"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "business_account",
+        "createdAt"
+      ],
+      "writes": [
+        "s|colprop|public.business_account.createdAt.type",
+        "s|colprop|public.business_account.createdAt.default"
+      ],
+      "reads": [
+        "n|tbl|public.business_account",
+        "n|sch|public",
+        "n|col|public.business_account.createdAt"
+      ],
+      "sqlHash": "eb20621f2add1957"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "phone_number",
+        "rentedAt"
+      ],
+      "writes": [
+        "s|colprop|public.phone_number.rentedAt.type",
+        "s|colprop|public.phone_number.rentedAt.default"
+      ],
+      "reads": [
+        "n|tbl|public.phone_number",
+        "n|sch|public",
+        "n|col|public.phone_number.rentedAt"
+      ],
+      "sqlHash": "100d35c11da34123"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "phone_number",
+        "createdAt"
+      ],
+      "writes": [
+        "s|colprop|public.phone_number.createdAt.type",
+        "s|colprop|public.phone_number.createdAt.default"
+      ],
+      "reads": [
+        "n|tbl|public.phone_number",
+        "n|sch|public",
+        "n|col|public.phone_number.createdAt"
+      ],
+      "sqlHash": "be5e42e6fcef5aa3"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "phone_number",
+        "releasedAt"
+      ],
+      "writes": [
+        "s|colprop|public.phone_number.releasedAt.type",
+        "s|colprop|public.phone_number.releasedAt.default"
+      ],
+      "reads": [
+        "n|tbl|public.phone_number",
+        "n|sch|public",
+        "n|col|public.phone_number.releasedAt"
+      ],
+      "sqlHash": "1447d75fa2bbd4fc"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"business_account\",\"createdAt\"]",
+      "set": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"phone_number\",\"rentedAt\"]",
+      "set": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"phone_number\",\"createdAt\"]",
+      "set": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"phone_number\",\"releasedAt\"]",
+      "set": {
+        "type": "timestamp with time zone"
+      }
+    }
+  ]
+}
