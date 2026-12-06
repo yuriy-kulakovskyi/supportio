@@ -11,3 +11,11 @@ export class UnsupportedCountryError extends DomainError {
 }
 
 export class InvalidNumberSearchError extends DomainError {}
+
+export class InvalidPhoneNumberError extends DomainError {}
+
+export class PhoneNumberAlreadyReleasedError extends DomainError {
+  constructor() {
+    super('Phone number is already released.');
+  }
+}
