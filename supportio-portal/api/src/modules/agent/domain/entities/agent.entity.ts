@@ -4,6 +4,7 @@ import {
   DEFAULT_VOICE,
   SyncStatus,
 } from '@modules/agent/domain/constants/agent.constants';
+import { AgentAlreadyDeletedError } from '@modules/agent/domain/errors/agent.errors';
 import { AgentPersona } from '@modules/agent/domain/value_objects/agent-persona';
 import { CallSettings } from '@modules/agent/domain/value_objects/call-settings';
 import {
@@ -95,6 +96,14 @@ export class AgentEntity {
 
   public markFailed(): void {
     this.status = 'failed';
+  }
+
+  // Once: the row stays for the calls and cases that refer to it, and its
+  // number is free again. updatedAt moves so the engine applies it.
+  public delete(now: Date): void {
+    if (this.deletionDate !== null) throw new AgentAlreadyDeletedError();
+    this.deletionDate = now;
+    this.updateDate = now;
   }
 
   // A new secret is a change the engine must take, so updatedAt moves:

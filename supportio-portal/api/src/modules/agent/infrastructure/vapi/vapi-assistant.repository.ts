@@ -66,6 +66,19 @@ export class VapiAssistantRepository extends AssistantRepository {
     );
   }
 
+  async delete(assistantId: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.delete(`${VAPI_API_URL}/assistant/${assistantId}`, {
+          headers: this.headers,
+        }),
+      );
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 404) return;
+      throw this.unavailable('an assistant delete', error);
+    }
+  }
+
   async attachNumber(
     vapiPhoneNumberId: string,
     assistantId: string | null,

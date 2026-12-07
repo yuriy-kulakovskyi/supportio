@@ -189,4 +189,43 @@ describe('VapiAssistantRepository', () => {
       UpstreamUnavailableError,
     );
   });
+
+  describe('delete', () => {
+    let del: jest.Mock;
+
+    beforeEach(() => {
+      del = jest.fn().mockReturnValue(of({ data: {} }));
+      repository = new VapiAssistantRepository(
+        { post, patch, delete: del } as unknown as HttpService,
+        'vapi-key',
+        ENGINE_URL,
+      );
+    });
+
+    it('deletes the assistant', async () => {
+      await repository.delete('asst_1');
+
+      expect(del).toHaveBeenCalledWith(
+        'https://api.vapi.ai/assistant/asst_1',
+        AUTH,
+      );
+    });
+
+    it('counts an assistant that is already gone as deleted', async () => {
+      del.mockReturnValue(throwError(() => failure(404)));
+
+      await expect(repository.delete('asst_1')).resolves.toBeUndefined();
+    });
+
+    it.each([undefined, 400, 503])(
+      'reports Vapi as unavailable when a delete fails with %p',
+      async (status) => {
+        del.mockReturnValue(throwError(() => failure(status)));
+
+        await expect(repository.delete('asst_1')).rejects.toThrow(
+          UpstreamUnavailableError,
+        );
+      },
+    );
+  });
 });

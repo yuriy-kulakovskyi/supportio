@@ -6,6 +6,7 @@ import { requireEnv } from '@infrastructure/config/require-env';
 import { AgentService } from '@modules/agent/application/services/agent.service';
 import { AssistantService } from '@modules/agent/application/services/assistant.service';
 import { CreateAgentUseCase } from '@modules/agent/application/usecases/create-agent.usecase';
+import { DeleteAgentUseCase } from '@modules/agent/application/usecases/delete-agent.usecase';
 import { GetAgentUseCase } from '@modules/agent/application/usecases/get-agent.usecase';
 import { ListAgentsUseCase } from '@modules/agent/application/usecases/list-agents.usecase';
 import { RotateAgentSecretUseCase } from '@modules/agent/application/usecases/rotate-agent-secret.usecase';
@@ -51,6 +52,7 @@ import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
     SyncAgentUseCase,
     RotateAgentSecretUseCase,
     SwitchAgentSecretUseCase,
+    DeleteAgentUseCase,
     AgentSecretSwitchHandler,
   ],
 })

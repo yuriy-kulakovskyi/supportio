@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -22,6 +23,7 @@ import {
   toAgentDto,
 } from '@modules/agent/application/handlers/presenters/agent.presenter';
 import { CreateAgentUseCase } from '@modules/agent/application/usecases/create-agent.usecase';
+import { DeleteAgentUseCase } from '@modules/agent/application/usecases/delete-agent.usecase';
 import { GetAgentUseCase } from '@modules/agent/application/usecases/get-agent.usecase';
 import { ListAgentsUseCase } from '@modules/agent/application/usecases/list-agents.usecase';
 import { RotateAgentSecretUseCase } from '@modules/agent/application/usecases/rotate-agent-secret.usecase';
@@ -43,6 +45,7 @@ export class AgentController {
     private readonly updateAgentUseCase: UpdateAgentUseCase,
     private readonly syncAgentUseCase: SyncAgentUseCase,
     private readonly rotateAgentSecretUseCase: RotateAgentSecretUseCase,
+    private readonly deleteAgentUseCase: DeleteAgentUseCase,
   ) {}
 
   @Post()
@@ -82,6 +85,19 @@ export class AgentController {
       businessId,
       agentId,
       changes: body,
+    });
+    return toAgentDto(agent);
+  }
+
+  // The agent as it was deleted, so the client can still show what went.
+  @Delete(':id')
+  async deleteAgent(
+    @BusinessId() businessId: string,
+    @Param('id') agentId: string,
+  ): Promise<AgentDto> {
+    const agent = await this.deleteAgentUseCase.execute({
+      businessId,
+      agentId,
     });
     return toAgentDto(agent);
   }

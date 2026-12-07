@@ -32,6 +32,12 @@ export class AgentNotSyncedError extends ConflictError {
   }
 }
 
+export class AgentAlreadyDeletedError extends DomainError {
+  constructor() {
+    super('Agent is already deleted.');
+  }
+}
+
 // One agent per number: move or delete the agent that has it first.
 export class PhoneNumberTakenError extends ConflictError {
   constructor() {

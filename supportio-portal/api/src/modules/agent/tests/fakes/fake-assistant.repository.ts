@@ -11,6 +11,8 @@ export class FakeAssistantRepository extends AssistantRepository {
   failCreate = false;
   failUpdate = false;
   failAttach = false;
+  failDelete = false;
+  readonly deleted: string[] = [];
 
   create(_agent: AgentEntity, webhookSecret: string): Promise<string> {
     if (this.failCreate) return this.unavailable();
@@ -27,6 +29,12 @@ export class FakeAssistantRepository extends AssistantRepository {
 
   rotateSecret(assistantId: string, webhookSecret: string): Promise<void> {
     this.created.set(assistantId, webhookSecret);
+    return Promise.resolve();
+  }
+
+  delete(assistantId: string): Promise<void> {
+    if (this.failDelete) return this.unavailable();
+    this.deleted.push(assistantId);
     return Promise.resolve();
   }
 

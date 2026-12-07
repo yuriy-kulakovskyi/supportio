@@ -14,6 +14,10 @@ export abstract class AssistantRepository {
     webhookSecret: string,
   ): Promise<void>;
 
+  // Idempotent: an assistant that is already gone counts as deleted, so a
+  // failed delete can be retried.
+  abstract delete(assistantId: string): Promise<void>;
+
   // Points the number's calls at the assistant; null detaches it.
   abstract attachNumber(
     vapiPhoneNumberId: string,

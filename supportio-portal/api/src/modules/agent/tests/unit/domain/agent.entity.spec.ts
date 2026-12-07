@@ -1,5 +1,6 @@
 import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
 import {
+  AgentAlreadyDeletedError,
   InvalidAgentPersonaError,
   InvalidCallSettingsError,
 } from '@modules/agent/domain/errors/agent.errors';
@@ -172,6 +173,29 @@ describe('AgentEntity', () => {
       ).toThrow(InvalidCallSettingsError);
       expect(agent.persona.name).toBe('Front desk');
       expect(agent.updatedAt).toBe(NOW);
+    });
+  });
+
+  describe('delete', () => {
+    const LATER = new Date('2026-12-09T10:00:00Z');
+
+    it('sets deletedAt and updatedAt, and keeps the rest', () => {
+      const agent = create();
+
+      agent.delete(LATER);
+
+      expect(agent.deletedAt).toBe(LATER);
+      expect(agent.updatedAt).toBe(LATER);
+      expect(agent.createdAt).toBe(NOW);
+      expect(agent.phoneNumberId).toBe('pn_1');
+    });
+
+    it('happens once and keeps the first date', () => {
+      const agent = create();
+      agent.delete(LATER);
+
+      expect(() => agent.delete(new Date())).toThrow(AgentAlreadyDeletedError);
+      expect(agent.deletedAt).toBe(LATER);
     });
   });
 });

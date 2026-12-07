@@ -2,10 +2,6 @@ import { AgentService } from '@modules/agent/application/services/agent.service'
 import { ListAgentsUseCase } from '@modules/agent/application/usecases/list-agents.usecase';
 import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
 import { InMemoryAgentRepository } from '@modules/agent/tests/fakes/in-memory-agent.repository';
-import {
-  toEntity,
-  toRow,
-} from '@modules/agent/infrastructure/db/mappers/agent.mapper';
 
 const created = (
   id: string,
@@ -55,9 +51,9 @@ describe('ListAgentsUseCase', () => {
   });
 
   it('leaves out deleted agents', async () => {
-    // No delete() on the entity until AG-4: a deleted row, as the mapper reads it.
-    const live = created('agent_1', 'usr_1', 'pn_1', '2026-12-01T10:00:00Z');
-    await agents.save(toEntity({ ...toRow(live), deletedAt: new Date() }));
+    const deleted = created('agent_1', 'usr_1', 'pn_1', '2026-12-01T10:00:00Z');
+    deleted.delete(new Date('2026-12-02T10:00:00Z'));
+    await agents.save(deleted);
 
     await expect(useCase.execute('usr_1')).resolves.toEqual([]);
   });

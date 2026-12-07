@@ -43,6 +43,13 @@ export class AssistantService {
     return webhookSecret;
   }
 
+  // Detaches the number first, so it never points at an assistant that no
+  // longer exists, then deletes the assistant. Both steps are safe to repeat.
+  async delete(assistantId: string, vapiPhoneNumberId: string): Promise<void> {
+    await this.assistants.attachNumber(vapiPhoneNumberId, null);
+    await this.assistants.delete(assistantId);
+  }
+
   // A fresh secret for a rotation. The caller hands it to the engine first
   // and switches Vapi to it later (see rotateSecret).
   newWebhookSecret(): string {
