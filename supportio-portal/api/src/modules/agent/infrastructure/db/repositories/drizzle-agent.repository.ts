@@ -1,0 +1,57 @@
+import { and, eq, isNull } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+
+import { agents } from '@drizzle/db/schema';
+import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
+import {
+  toEntity,
+  toRow,
+} from '@modules/agent/infrastructure/db/mappers/agent.mapper';
+import { AgentRepository } from '@modules/agent/infrastructure/repositories/agent.repository';
+
+// The id column is a uuid: anything else can't exist, and Postgres would
+// reject it with an error instead of finding nothing.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export class DrizzleAgentRepository extends AgentRepository {
+  constructor(private readonly db: NodePgDatabase) {
+    super();
+  }
+
+  async findById(id: string, businessId: string): Promise<AgentEntity | null> {
+    if (!UUID.test(id)) return null;
+
+    const [row] = await this.db
+      .select()
+      .from(agents)
+      .where(
+        and(
+          eq(agents.id, id),
+          eq(agents.businessId, businessId),
+          isNull(agents.deletedAt),
+        ),
+      )
+      .limit(1);
+    return row ? toEntity(row) : null;
+  }
+
+  async save(agent: AgentEntity): Promise<boolean> {
+    try {
+      await this.db
+        .insert(agents)
+        .values(toRow(agent))
+        .onConflictDoUpdate({ target: agents.id, set: toRow(agent) });
+      return true;
+    } catch (error) {
+      if (isPhoneNumberTaken(error)) return false;
+      throw error;
+    }
+  }
+}
+
+// Drizzle wraps the driver's error, so the Postgres code sits on `cause`.
+function isPhoneNumberTaken(error: unknown): boolean {
+  const pg = (error as { cause?: { code?: string; constraint?: string } })
+    .cause;
+  return pg?.code === '23505' && pg.constraint === 'agent_phone_number_idx';
+}
