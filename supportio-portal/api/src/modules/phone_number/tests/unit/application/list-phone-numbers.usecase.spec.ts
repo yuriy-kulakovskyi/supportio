@@ -39,7 +39,35 @@ describe('ListPhoneNumbersUseCase', () => {
 
     const numbers = await useCase.execute('usr_1');
 
-    expect(numbers.map((n) => n.id)).toEqual(['pn_2', 'pn_1']);
+    expect(numbers.map((n) => n.phoneNumber.id)).toEqual(['pn_2', 'pn_1']);
+  });
+
+  it('shows the agent on each number, and null on a free one', async () => {
+    await repository.save(
+      rented('pn_1', 'usr_1', '+14155550101', '2026-12-01T10:00:00Z'),
+    );
+    await repository.save(
+      rented('pn_2', 'usr_1', '+14155550102', '2026-12-05T10:00:00Z'),
+    );
+    repository.agentIds.set('pn_1', 'agent_1');
+
+    const numbers = await useCase.execute('usr_1');
+
+    expect(numbers.map((n) => [n.phoneNumber.id, n.agentId])).toEqual([
+      ['pn_2', null],
+      ['pn_1', 'agent_1'],
+    ]);
+  });
+
+  it('shows null on a number whose agent was deleted', async () => {
+    await repository.save(
+      rented('pn_1', 'usr_1', '+14155550101', '2026-12-01T10:00:00Z'),
+    );
+    // Deleted agents are not returned by the lookup, so the map has no entry.
+
+    const [listed] = await useCase.execute('usr_1');
+
+    expect(listed.agentId).toBeNull();
   });
 
   it('leaves out released numbers', async () => {

@@ -89,7 +89,9 @@ export class PhoneNumberController {
     @BusinessId() businessId: string,
   ): Promise<PhoneNumberDto[]> {
     const phoneNumbers = await this.listPhoneNumbersUseCase.execute(businessId);
-    return phoneNumbers.map(toPhoneNumberDto);
+    return phoneNumbers.map(({ phoneNumber, agentId }) =>
+      toPhoneNumberDto(phoneNumber, agentId),
+    );
   }
 
   @Delete(':id')
