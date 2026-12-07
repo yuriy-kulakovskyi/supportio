@@ -1,4 +1,4 @@
-import { OutboxMessageEntity } from '@shared/messaging/outbox-message.entity';
+import { OutboxMessageEntity } from '@modules/messaging/domain/entities/outbox-message.entity';
 
 export abstract class OutboxRepository {
   // Only inside an open transaction: the message must commit or roll back

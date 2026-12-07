@@ -1,5 +1,5 @@
-import { OutboxService } from '@shared/messaging/outbox.service';
-import { InMemoryOutboxRepository } from '@shared/messaging/tests/fakes/in-memory-outbox.repository';
+import { OutboxService } from '@modules/messaging/application/services/outbox.service';
+import { InMemoryOutboxRepository } from '@modules/messaging/tests/fakes/in-memory-outbox.repository';
 
 const NOW = new Date('2026-12-07T10:00:00Z');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

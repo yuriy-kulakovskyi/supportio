@@ -1,7 +1,7 @@
 import {
   ENVELOPE_VERSION,
   OutboxStatus,
-} from '@shared/messaging/messaging.constants';
+} from '@modules/messaging/domain/constants/messaging.constants';
 
 export interface NewOutboxMessage {
   id: string;

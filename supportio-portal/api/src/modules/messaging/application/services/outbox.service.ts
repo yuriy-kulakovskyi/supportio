@@ -5,8 +5,8 @@ import { Injectable } from '@nestjs/common';
 import {
   NewOutboxMessage,
   OutboxMessageEntity,
-} from '@shared/messaging/outbox-message.entity';
-import { OutboxRepository } from '@shared/messaging/outbox.repository';
+} from '@modules/messaging/domain/entities/outbox-message.entity';
+import { OutboxRepository } from '@modules/messaging/infrastructure/repositories/outbox.repository';
 
 @Injectable()
 export class OutboxService {

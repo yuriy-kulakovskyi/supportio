@@ -1,5 +1,5 @@
-import { OutboxMessageEntity } from '@shared/messaging/outbox-message.entity';
-import { OutboxRepository } from '@shared/messaging/outbox.repository';
+import { OutboxMessageEntity } from '@modules/messaging/domain/entities/outbox-message.entity';
+import { OutboxRepository } from '@modules/messaging/infrastructure/repositories/outbox.repository';
 
 // Does not check for an open transaction: that rule is the Drizzle
 // repository's, checked against the real database.

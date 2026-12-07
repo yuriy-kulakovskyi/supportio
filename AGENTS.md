@@ -77,7 +77,8 @@ Each feature is a module under `src/modules/<name>/`:
 
 Outside modules: `src/shared/` (errors, filters, interceptors, pipes, interfaces — reusable by every module), `src/presentation/guards/`, `src/drizzle/` (schema and `db`), `src/infrastructure/` (env loading, tool configs; every concern in its own subfolder).
 
-- `src/shared/` also holds the cross-module services and their contracts: `transactions/` and `messaging/` (outbox, relay, queue). Their adapters and Nest wiring live in `src/infrastructure/` (e.g. `src/infrastructure/messaging/`), as for a module.
+- `src/shared/transactions/` holds `TransactionService`, which every module's use cases may call; its Drizzle runner lives in `src/drizzle/`, its Nest wiring in `src/infrastructure/transactions/`.
+- Messages to the call engine (outbox, relay, queue) are a module like any other, `src/modules/messaging/`; other modules import its `OutboxService`.
 - `src/shared/` never imports from a module. Module-specific helpers (mappers, presenters) stay inside their module.
 - Import through the aliases `@modules`, `@shared`, `@infrastructure`, `@presentation`, `@drizzle`. A new alias goes into **both** `src/infrastructure/tools/nest/tsconfig.json` and Jest's `moduleNameMapper` in `package.json`.
 - Every provider is `@Injectable()` **and** listed in its module's `providers`; boot the app once after adding one.
