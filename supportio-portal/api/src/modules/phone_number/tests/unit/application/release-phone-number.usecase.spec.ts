@@ -3,7 +3,10 @@ import { TelephonyService } from '@modules/phone_number/application/services/tel
 import { VoiceService } from '@modules/phone_number/application/services/voice.service';
 import { ReleasePhoneNumberUseCase } from '@modules/phone_number/application/usecases/release-phone-number.usecase';
 import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
-import { PhoneNumberNotFoundError } from '@modules/phone_number/domain/errors/phone-number.errors';
+import {
+  PhoneNumberHasAgentError,
+  PhoneNumberNotFoundError,
+} from '@modules/phone_number/domain/errors/phone-number.errors';
 import { FakeTelephonyRepository } from '@modules/phone_number/tests/fakes/fake-telephony.repository';
 import { FakeVoiceRepository } from '@modules/phone_number/tests/fakes/fake-voice.repository';
 import { InMemoryPhoneNumberRepository } from '@modules/phone_number/tests/fakes/in-memory-phone-number.repository';
@@ -73,6 +76,25 @@ describe('ReleasePhoneNumberUseCase', () => {
     expect(voice.removed).toEqual([]);
     expect(telephony.released).toEqual([]);
     expect(stored()?.releasedAt).toBeNull();
+  });
+
+  it('answers 409 for a number with an agent and touches nothing', async () => {
+    phoneNumbers.agentIds.set('pn_1', 'agent_1');
+
+    await expect(release()).rejects.toThrow(PhoneNumberHasAgentError);
+    expect(voice.removed).toEqual([]);
+    expect(telephony.released).toEqual([]);
+    expect(stored()?.releasedAt).toBeNull();
+  });
+
+  it('releases a number whose agent was deleted', async () => {
+    // Deleted agents are not returned by the lookup, so another number's
+    // live agent is all the map holds.
+    phoneNumbers.agentIds.set('pn_other', 'agent_1');
+
+    await release();
+
+    expect(stored()?.releasedAt).toEqual(NOW);
   });
 
   it('answers 404 for a number already released', async () => {

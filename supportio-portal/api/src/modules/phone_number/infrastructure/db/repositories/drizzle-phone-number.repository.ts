@@ -1,8 +1,8 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
-import { phoneNumbers } from '@drizzle/db/schema';
+import { agents, phoneNumbers } from '@drizzle/db/schema';
 import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
 import {
   toEntity,
@@ -71,6 +71,21 @@ export class DrizzlePhoneNumberRepository extends PhoneNumberRepository {
       )
       .limit(1);
     return row ? toEntity(row) : null;
+  }
+
+  async findAgentIds(phoneNumberIds: string[]): Promise<Map<string, string>> {
+    if (phoneNumberIds.length === 0) return new Map();
+
+    const rows = await this.db
+      .select({ phoneNumberId: agents.phoneNumberId, agentId: agents.id })
+      .from(agents)
+      .where(
+        and(
+          inArray(agents.phoneNumberId, phoneNumberIds),
+          isNull(agents.deletedAt),
+        ),
+      );
+    return new Map(rows.map((row) => [row.phoneNumberId, row.agentId]));
   }
 
   // Inserts a new rent or records the release of a stored one; nothing else

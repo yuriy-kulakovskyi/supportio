@@ -32,6 +32,15 @@ export class PhoneNumberUnavailableError extends ConflictError {
   }
 }
 
+// Releasing it would leave the agent answering a number nobody holds.
+export class PhoneNumberHasAgentError extends ConflictError {
+  constructor() {
+    super(
+      'Phone number has an agent: delete it or move it to another number first.',
+    );
+  }
+}
+
 export class PhoneNumberNotFoundError extends NotFoundError {
   constructor() {
     super('Phone number not found.');

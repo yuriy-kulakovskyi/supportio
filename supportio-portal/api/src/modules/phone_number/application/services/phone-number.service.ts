@@ -29,6 +29,10 @@ export class PhoneNumberService {
     return this.phoneNumbers.findActiveById(id, businessId);
   }
 
+  findAgentIds(phoneNumberIds: string[]): Promise<Map<string, string>> {
+    return this.phoneNumbers.findAgentIds(phoneNumberIds);
+  }
+
   save(phoneNumber: PhoneNumberEntity): Promise<void> {
     return this.phoneNumbers.save(phoneNumber);
   }

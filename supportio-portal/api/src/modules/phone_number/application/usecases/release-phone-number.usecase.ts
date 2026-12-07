@@ -3,7 +3,10 @@ import { Injectable } from '@nestjs/common';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { TelephonyService } from '@modules/phone_number/application/services/telephony.service';
 import { VoiceService } from '@modules/phone_number/application/services/voice.service';
-import { PhoneNumberNotFoundError } from '@modules/phone_number/domain/errors/phone-number.errors';
+import {
+  PhoneNumberHasAgentError,
+  PhoneNumberNotFoundError,
+} from '@modules/phone_number/domain/errors/phone-number.errors';
 import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
 
 export interface ReleasePhoneNumberCommand {
@@ -29,6 +32,10 @@ export class ReleasePhoneNumberUseCase {
       command.businessId,
     );
     if (!phoneNumber) throw new PhoneNumberNotFoundError();
+
+    // Checked before Vapi and Twilio, so a refused release changes nothing.
+    const agentIds = await this.phoneNumbers.findAgentIds([phoneNumber.id]);
+    if (agentIds.has(phoneNumber.id)) throw new PhoneNumberHasAgentError();
 
     // Marked released only after Twilio confirms, so the platform never loses
     // track of a number it still pays for. Both steps succeed for a number

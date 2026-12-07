@@ -7,6 +7,8 @@ import {
 export class InMemoryPhoneNumberRepository extends PhoneNumberRepository {
   readonly rows = new Map<string, PhoneNumberEntity>();
   readonly locked = new Set<string>();
+  // Phone number id → live agent id; tests fill it, as agents live elsewhere.
+  readonly agentIds = new Map<string, string>();
 
   findActiveByNumber(number: string): Promise<PhoneNumberEntity | null> {
     const active = [...this.rows.values()].find(
@@ -29,6 +31,15 @@ export class InMemoryPhoneNumberRepository extends PhoneNumberRepository {
     const row = this.rows.get(id);
     const active = row && row.businessId === businessId && !row.isReleased;
     return Promise.resolve(active ? row : null);
+  }
+
+  findAgentIds(phoneNumberIds: string[]): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
+    for (const id of phoneNumberIds) {
+      const agentId = this.agentIds.get(id);
+      if (agentId) found.set(id, agentId);
+    }
+    return Promise.resolve(found);
   }
 
   save(phoneNumber: PhoneNumberEntity): Promise<void> {

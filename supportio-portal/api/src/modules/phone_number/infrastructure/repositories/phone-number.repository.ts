@@ -25,6 +25,11 @@ export abstract class PhoneNumberRepository {
     businessId: string,
   ): Promise<PhoneNumberEntity | null>;
 
+  // Phone number id → id of the live agent on it, only for numbers that have
+  // one. The link lives on the agent; it is read here because the agent
+  // module already depends on this one and can't be asked back.
+  abstract findAgentIds(phoneNumberIds: string[]): Promise<Map<string, string>>;
+
   abstract save(phoneNumber: PhoneNumberEntity): Promise<void>;
 
   // Never waits: null means another rent of the same number is in progress.
