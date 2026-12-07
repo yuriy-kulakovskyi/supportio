@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AgentModule } from '@modules/agent/agent.module';
 import { BusinessModule } from '@modules/business/business.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
+import { TransactionsModule } from '@infrastructure/transactions/transactions.module';
 import {
   BUSINESS_LIMIT,
   BUSINESS_THROTTLER,
@@ -26,6 +27,7 @@ import { SuccessResponseInterceptor } from '@shared/interceptors/success-respons
         limit: BUSINESS_LIMIT,
       },
     ]),
+    TransactionsModule,
     BusinessModule,
     PhoneNumberModule,
     AgentModule,

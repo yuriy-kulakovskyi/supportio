@@ -2,6 +2,7 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { agents } from '@drizzle/db/schema';
+import { currentDb } from '@drizzle/transaction';
 import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
 import {
   toEntity,
@@ -21,7 +22,7 @@ export class DrizzleAgentRepository extends AgentRepository {
   async findById(id: string, businessId: string): Promise<AgentEntity | null> {
     if (!UUID.test(id)) return null;
 
-    const [row] = await this.db
+    const [row] = await currentDb(this.db)
       .select()
       .from(agents)
       .where(
@@ -36,7 +37,7 @@ export class DrizzleAgentRepository extends AgentRepository {
   }
 
   async findByBusiness(businessId: string): Promise<AgentEntity[]> {
-    const rows = await this.db
+    const rows = await currentDb(this.db)
       .select()
       .from(agents)
       .where(and(eq(agents.businessId, businessId), isNull(agents.deletedAt)))
@@ -47,10 +48,15 @@ export class DrizzleAgentRepository extends AgentRepository {
 
   async save(agent: AgentEntity): Promise<boolean> {
     try {
-      await this.db
-        .insert(agents)
-        .values(toRow(agent))
-        .onConflictDoUpdate({ target: agents.id, set: toRow(agent) });
+      // A savepoint inside an open transaction: a taken number then rolls
+      // back only this insert, where Postgres would otherwise abort the whole
+      // transaction and fail every statement after it.
+      await currentDb(this.db).transaction(async (tx) => {
+        await tx
+          .insert(agents)
+          .values(toRow(agent))
+          .onConflictDoUpdate({ target: agents.id, set: toRow(agent) });
+      });
       return true;
     } catch (error) {
       if (isPhoneNumberTaken(error)) return false;
