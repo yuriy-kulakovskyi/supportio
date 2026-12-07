@@ -18,13 +18,25 @@ import {
   PhoneNumberNotFoundError,
 } from '@modules/phone_number/domain/errors/phone-number.errors';
 import { InMemoryPhoneNumberRepository } from '@modules/phone_number/tests/fakes/in-memory-phone-number.repository';
+import { OutboxService } from '@modules/messaging/application/services/outbox.service';
+import { InMemoryOutboxRepository } from '@modules/messaging/tests/fakes/in-memory-outbox.repository';
+import { TransactionRunner } from '@shared/transactions/transaction-runner';
+import { TransactionService } from '@shared/transactions/transaction.service';
 
 const NOW = new Date('2026-12-07T10:00:00Z');
+
+// Runs the work as it is: transactions themselves are checked against Postgres.
+class PassThroughRunner extends TransactionRunner {
+  run<T>(work: () => Promise<T>): Promise<T> {
+    return work();
+  }
+}
 
 describe('CreateAgentUseCase', () => {
   let agents: InMemoryAgentRepository;
   let phoneNumbers: InMemoryPhoneNumberRepository;
   let assistants: FakeAssistantRepository;
+  let outbox: InMemoryOutboxRepository;
   let useCase: CreateAgentUseCase;
 
   const rent = (id: string, number: string, businessId = 'usr_1') =>
@@ -55,10 +67,13 @@ describe('CreateAgentUseCase', () => {
     agents = new InMemoryAgentRepository();
     phoneNumbers = new InMemoryPhoneNumberRepository();
     assistants = new FakeAssistantRepository();
+    outbox = new InMemoryOutboxRepository();
     useCase = new CreateAgentUseCase(
       new AgentService(agents),
       new AssistantService(assistants),
       new PhoneNumberService(phoneNumbers),
+      new OutboxService(outbox),
+      new TransactionService(new PassThroughRunner()),
     );
     await rent('pn_1', '+14155550001');
   });
@@ -181,5 +196,30 @@ describe('CreateAgentUseCase', () => {
     );
 
     expect(assistants.created.size).toBe(1);
+  });
+
+  it('tells the engine about the new agent, with its webhook secret', async () => {
+    const agent = await create();
+
+    const [message] = outbox.rows;
+    expect(outbox.rows).toHaveLength(1);
+    expect(message.type).toBe('agent.upserted');
+    expect(message.payload).toMatchObject({
+      external_id: agent.id,
+      vapi_assistant_id: 'asst_1',
+      business_id: 'usr_1',
+      updated_at: NOW.toISOString(),
+    });
+    expect(message.secrets).toEqual({
+      webhook_secret: assistants.created.get('asst_1'),
+    });
+    expect(message.payload).not.toHaveProperty('webhook_secret');
+  });
+
+  it('tells the engine nothing when Vapi fails', async () => {
+    assistants.failCreate = true;
+
+    await expect(create()).rejects.toThrow(AgentNotLiveError);
+    expect(outbox.rows).toHaveLength(0);
   });
 });

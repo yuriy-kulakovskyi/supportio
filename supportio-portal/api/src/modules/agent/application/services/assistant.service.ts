@@ -14,13 +14,17 @@ export class AssistantService {
   // Brings the agent's assistant in line with the agent: creates it on the
   // first sync, updates it after that, and points the number at it. Every
   // step is safe to repeat, so a retry finishes a sync that failed halfway.
+  // Returns the secret when it created the assistant, for the engine's
+  // snapshot; null otherwise.
   async sync(
     agent: AgentEntity,
     vapiPhoneNumberId: string,
     previousVapiPhoneNumberId?: string,
-  ): Promise<void> {
+  ): Promise<string | null> {
+    let webhookSecret: string | null = null;
     if (agent.vapiAssistantId === null) {
-      agent.linkAssistant(await this.assistants.create(agent, newSecret()));
+      webhookSecret = newSecret();
+      agent.linkAssistant(await this.assistants.create(agent, webhookSecret));
     } else {
       await this.assistants.update(agent.vapiAssistantId, agent);
     }
@@ -36,6 +40,7 @@ export class AssistantService {
       agent.vapiAssistantId,
     );
     agent.markSynced();
+    return webhookSecret;
   }
 
   // Vapi sends the new secret from the next webhook on. The engine has to
@@ -45,7 +50,8 @@ export class AssistantService {
   }
 }
 
-// Lives only in the call that makes it: never stored, logged or returned.
+// Goes only to Vapi and to the outbox's secrets column, which is cleared once
+// the message is sent: never in an agent, a response or a log.
 function newSecret(): string {
   return randomBytes(WEBHOOK_SECRET_BYTES).toString('base64url');
 }

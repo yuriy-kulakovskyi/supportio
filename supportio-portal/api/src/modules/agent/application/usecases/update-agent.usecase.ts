@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
+import {
+  AGENT_UPSERTED,
+  toAgentUpsertedPayload,
+} from '@modules/agent/application/handlers/messages/agent-upserted.message';
 import { AgentService } from '@modules/agent/application/services/agent.service';
 import { AssistantService } from '@modules/agent/application/services/assistant.service';
 import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
@@ -9,12 +13,15 @@ import {
   PhoneNumberTakenError,
 } from '@modules/agent/domain/errors/agent.errors';
 import { AgentChanges } from '@modules/agent/domain/interfaces/agent.interface';
+import { OutboxService } from '@modules/messaging/application/services/outbox.service';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
+import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
 import {
   PhoneNumberBusyError,
   PhoneNumberNotFoundError,
 } from '@modules/phone_number/domain/errors/phone-number.errors';
 import { UpstreamUnavailableError } from '@shared/errors/upstream.error';
+import { TransactionService } from '@shared/transactions/transaction.service';
 
 export interface UpdateAgentCommand {
   businessId: string;
@@ -23,13 +30,15 @@ export interface UpdateAgentCommand {
 }
 
 // Stores the change first, so a Vapi failure never loses it, then puts it
-// live in Vapi.
+// live in Vapi and tells the call engine.
 @Injectable()
 export class UpdateAgentUseCase {
   constructor(
     private readonly agents: AgentService,
     private readonly assistants: AssistantService,
     private readonly phoneNumbers: PhoneNumberService,
+    private readonly outbox: OutboxService,
+    private readonly transactions: TransactionService,
   ) {}
 
   async execute(command: UpdateAgentCommand): Promise<AgentEntity> {
@@ -48,7 +57,7 @@ export class UpdateAgentUseCase {
 
     const target = command.changes.phoneNumberId;
     if (target === undefined || target === current.id) {
-      return this.apply(agent, command.changes, current.vapiPhoneNumberId);
+      return this.apply(agent, command.changes, current);
     }
 
     // A move follows the rules of a create: the number must be the
@@ -71,12 +80,7 @@ export class UpdateAgentUseCase {
       ) {
         throw new PhoneNumberNotFoundError();
       }
-      return await this.apply(
-        agent,
-        command.changes,
-        phoneNumber.vapiPhoneNumberId,
-        current.vapiPhoneNumberId,
-      );
+      return await this.apply(agent, command.changes, phoneNumber, current);
     } finally {
       await lock.release();
     }
@@ -85,17 +89,18 @@ export class UpdateAgentUseCase {
   private async apply(
     agent: AgentEntity,
     changes: AgentChanges,
-    vapiPhoneNumberId: string,
-    previousVapiPhoneNumberId?: string,
+    phoneNumber: PhoneNumberEntity,
+    previousPhoneNumber?: PhoneNumberEntity,
   ): Promise<AgentEntity> {
     agent.update(changes, new Date());
     if (!(await this.agents.save(agent))) throw new PhoneNumberTakenError();
 
+    let webhookSecret: string | null;
     try {
-      await this.assistants.sync(
+      webhookSecret = await this.assistants.sync(
         agent,
-        vapiPhoneNumberId,
-        previousVapiPhoneNumberId,
+        phoneNumber.vapiPhoneNumberId,
+        previousPhoneNumber?.vapiPhoneNumberId,
       );
     } catch (error) {
       if (!(error instanceof UpstreamUnavailableError)) throw error;
@@ -103,7 +108,23 @@ export class UpdateAgentUseCase {
       await this.agents.save(agent);
       throw new AgentNotLiveError();
     }
-    await this.agents.save(agent);
+
+    // One commit: the engine hears of the change only once it is stored as
+    // live. A move needs nothing more: the engine releases numbers no longer
+    // listed.
+    await this.transactions.run(async () => {
+      await this.agents.save(agent);
+      await this.outbox.enqueue(
+        {
+          type: AGENT_UPSERTED,
+          payload: toAgentUpsertedPayload(agent, phoneNumber),
+          secrets: webhookSecret
+            ? { webhook_secret: webhookSecret }
+            : undefined,
+        },
+        new Date(),
+      );
+    });
     return agent;
   }
 }

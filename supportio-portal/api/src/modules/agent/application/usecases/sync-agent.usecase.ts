@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
+import {
+  AGENT_UPSERTED,
+  toAgentUpsertedPayload,
+} from '@modules/agent/application/handlers/messages/agent-upserted.message';
 import { AgentService } from '@modules/agent/application/services/agent.service';
 import { AssistantService } from '@modules/agent/application/services/assistant.service';
 import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
@@ -7,9 +11,11 @@ import {
   AgentNotFoundError,
   AgentNotLiveError,
 } from '@modules/agent/domain/errors/agent.errors';
+import { OutboxService } from '@modules/messaging/application/services/outbox.service';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { PhoneNumberNotFoundError } from '@modules/phone_number/domain/errors/phone-number.errors';
 import { UpstreamUnavailableError } from '@shared/errors/upstream.error';
+import { TransactionService } from '@shared/transactions/transaction.service';
 
 export interface SyncAgentCommand {
   businessId: string;
@@ -24,6 +30,8 @@ export class SyncAgentUseCase {
     private readonly agents: AgentService,
     private readonly assistants: AssistantService,
     private readonly phoneNumbers: PhoneNumberService,
+    private readonly outbox: OutboxService,
+    private readonly transactions: TransactionService,
   ) {}
 
   async execute(command: SyncAgentCommand): Promise<AgentEntity> {
@@ -40,15 +48,34 @@ export class SyncAgentUseCase {
     );
     if (!phoneNumber) throw new PhoneNumberNotFoundError();
 
+    let webhookSecret: string | null;
     try {
-      await this.assistants.sync(agent, phoneNumber.vapiPhoneNumberId);
+      webhookSecret = await this.assistants.sync(
+        agent,
+        phoneNumber.vapiPhoneNumberId,
+      );
     } catch (error) {
       if (!(error instanceof UpstreamUnavailableError)) throw error;
       agent.markFailed();
       await this.agents.save(agent);
       throw new AgentNotLiveError();
     }
-    await this.agents.save(agent);
+
+    // Sent on every retry too: the engine may have missed the agent, and a
+    // snapshot it already has is dropped by its updated_at check.
+    await this.transactions.run(async () => {
+      await this.agents.save(agent);
+      await this.outbox.enqueue(
+        {
+          type: AGENT_UPSERTED,
+          payload: toAgentUpsertedPayload(agent, phoneNumber),
+          secrets: webhookSecret
+            ? { webhook_secret: webhookSecret }
+            : undefined,
+        },
+        new Date(),
+      );
+    });
     return agent;
   }
 }

@@ -18,14 +18,26 @@ import {
   PhoneNumberNotFoundError,
 } from '@modules/phone_number/domain/errors/phone-number.errors';
 import { InMemoryPhoneNumberRepository } from '@modules/phone_number/tests/fakes/in-memory-phone-number.repository';
+import { OutboxService } from '@modules/messaging/application/services/outbox.service';
+import { InMemoryOutboxRepository } from '@modules/messaging/tests/fakes/in-memory-outbox.repository';
+import { TransactionRunner } from '@shared/transactions/transaction-runner';
+import { TransactionService } from '@shared/transactions/transaction.service';
 
 const CREATED_AT = new Date('2026-12-07T10:00:00Z');
 const NOW = new Date('2026-12-08T10:00:00Z');
+
+// Runs the work as it is: transactions themselves are checked against Postgres.
+class PassThroughRunner extends TransactionRunner {
+  run<T>(work: () => Promise<T>): Promise<T> {
+    return work();
+  }
+}
 
 describe('UpdateAgentUseCase', () => {
   let agents: InMemoryAgentRepository;
   let phoneNumbers: InMemoryPhoneNumberRepository;
   let assistants: FakeAssistantRepository;
+  let outbox: InMemoryOutboxRepository;
   let useCase: UpdateAgentUseCase;
 
   const rent = (id: string, number: string, businessId = 'usr_1') =>
@@ -67,10 +79,13 @@ describe('UpdateAgentUseCase', () => {
     agents = new InMemoryAgentRepository();
     phoneNumbers = new InMemoryPhoneNumberRepository();
     assistants = new FakeAssistantRepository();
+    outbox = new InMemoryOutboxRepository();
     useCase = new UpdateAgentUseCase(
       new AgentService(agents),
       new AssistantService(assistants),
       new PhoneNumberService(phoneNumbers),
+      new OutboxService(outbox),
+      new TransactionService(new PassThroughRunner()),
     );
     await rent('pn_1', '+14155550001');
     await store('agent_1', 'pn_1');
@@ -239,6 +254,63 @@ describe('UpdateAgentUseCase', () => {
         AgentNotLiveError,
       );
       expect(phoneNumbers.locked.size).toBe(0);
+    });
+  });
+
+  describe('engine snapshot', () => {
+    const live = async () => {
+      const agent = agents.rows.get('agent_1')!;
+      agent.linkAssistant('asst_1');
+      agent.markSynced();
+      await agents.save(agent);
+    };
+
+    it('sends the change without a secret when the assistant already existed', async () => {
+      await live();
+
+      await update({ name: 'Reception' });
+
+      const [message] = outbox.rows;
+      expect(outbox.rows).toHaveLength(1);
+      expect(message.payload).toMatchObject({
+        name: 'Reception',
+        updated_at: NOW.toISOString(),
+      });
+      expect(message.secrets).toBeNull();
+    });
+
+    it('sends the secret when the update created the assistant', async () => {
+      await update({ name: 'Reception' });
+
+      expect(outbox.rows[0].secrets).toEqual({
+        webhook_secret: assistants.created.get('asst_1'),
+      });
+    });
+
+    it('lists only the new number after a move', async () => {
+      await live();
+      await rent('pn_2', '+14155550002');
+
+      await update({ phoneNumberId: 'pn_2' });
+
+      expect(outbox.rows[0].payload.phone_numbers).toEqual([
+        {
+          number: '+14155550002',
+          provider: 'twilio',
+          provider_sid: 'PN_pn_2',
+          label: null,
+        },
+      ]);
+    });
+
+    it('sends nothing when Vapi fails', async () => {
+      await live();
+      assistants.failUpdate = true;
+
+      await expect(update({ name: 'Reception' })).rejects.toThrow(
+        AgentNotLiveError,
+      );
+      expect(outbox.rows).toHaveLength(0);
     });
   });
 });

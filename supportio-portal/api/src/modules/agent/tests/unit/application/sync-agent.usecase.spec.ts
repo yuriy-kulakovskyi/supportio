@@ -11,12 +11,24 @@ import { InMemoryAgentRepository } from '@modules/agent/tests/fakes/in-memory-ag
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
 import { InMemoryPhoneNumberRepository } from '@modules/phone_number/tests/fakes/in-memory-phone-number.repository';
+import { OutboxService } from '@modules/messaging/application/services/outbox.service';
+import { InMemoryOutboxRepository } from '@modules/messaging/tests/fakes/in-memory-outbox.repository';
+import { TransactionRunner } from '@shared/transactions/transaction-runner';
+import { TransactionService } from '@shared/transactions/transaction.service';
 
 const CREATED_AT = new Date('2026-12-07T10:00:00Z');
+
+// Runs the work as it is: transactions themselves are checked against Postgres.
+class PassThroughRunner extends TransactionRunner {
+  run<T>(work: () => Promise<T>): Promise<T> {
+    return work();
+  }
+}
 
 describe('SyncAgentUseCase', () => {
   let agents: InMemoryAgentRepository;
   let assistants: FakeAssistantRepository;
+  let outbox: InMemoryOutboxRepository;
   let useCase: SyncAgentUseCase;
   let agent: AgentEntity;
 
@@ -27,10 +39,13 @@ describe('SyncAgentUseCase', () => {
     agents = new InMemoryAgentRepository();
     assistants = new FakeAssistantRepository();
     const phoneNumbers = new InMemoryPhoneNumberRepository();
+    outbox = new InMemoryOutboxRepository();
     useCase = new SyncAgentUseCase(
       new AgentService(agents),
       new AssistantService(assistants),
       new PhoneNumberService(phoneNumbers),
+      new OutboxService(outbox),
+      new TransactionService(new PassThroughRunner()),
     );
     await phoneNumbers.save(
       PhoneNumberEntity.create(
@@ -95,5 +110,25 @@ describe('SyncAgentUseCase', () => {
   ])('answers 404 for %s', async (_case, agentId, businessId) => {
     await expect(sync(agentId, businessId)).rejects.toThrow(AgentNotFoundError);
     expect(assistants.created.size).toBe(0);
+  });
+
+  it('sends the engine a snapshot on every successful sync', async () => {
+    agent.linkAssistant('asst_9');
+
+    await sync();
+
+    expect(outbox.rows).toHaveLength(1);
+    expect(outbox.rows[0].payload).toMatchObject({
+      external_id: 'agent_1',
+      vapi_assistant_id: 'asst_9',
+    });
+    expect(outbox.rows[0].secrets).toBeNull();
+  });
+
+  it('sends nothing when Vapi fails again', async () => {
+    assistants.failCreate = true;
+
+    await expect(sync()).rejects.toThrow(AgentNotLiveError);
+    expect(outbox.rows).toHaveLength(0);
   });
 });
