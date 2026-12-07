@@ -1,0 +1,78 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4729ee3c-3585-4880-9ebe-af700317958c",
+  "prevIds": [
+    "bf3f4863-1258-4ec0-a04f-790eeb9d4064"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "agent",
+        "deletedAt"
+      ],
+      "writes": [
+        "s|col|public.agent.deletedAt",
+        "n|col|public.agent.deletedAt",
+        "e|col|public.agent.deletedAt"
+      ],
+      "reads": [
+        "n|tbl|public.agent",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "agent",
+        "agent_phone_number_idx"
+      ],
+      "writes": [
+        "s|idx|public.agent_phone_number_idx",
+        "n|idx|public.agent_phone_number_idx",
+        "e|idx|public.agent_phone_number_idx",
+        "n|rel|public.agent_phone_number_idx"
+      ],
+      "reads": [
+        "n|tbl|public.agent",
+        "n|sch|public",
+        "n|col|public.agent.phoneNumberId"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.agent.phoneNumberId"
+      ],
+      "sqlHash": "3a7209d1e8f45374"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent",
+        "name": "deletedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"agent_phone_number_idx\"]",
+      "set": {
+        "where": "\"deletedAt\" IS NULL"
+      }
+    }
+  ]
+}

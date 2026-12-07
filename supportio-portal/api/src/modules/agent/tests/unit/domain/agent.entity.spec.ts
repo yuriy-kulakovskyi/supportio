@@ -31,6 +31,7 @@ describe('AgentEntity', () => {
     expect(agent.vapiAssistantId).toBeNull();
     expect(agent.createdAt).toBe(NOW);
     expect(agent.updatedAt).toBe(NOW);
+    expect(agent.deletedAt).toBeNull();
   });
 
   it('applies the default call settings', () => {

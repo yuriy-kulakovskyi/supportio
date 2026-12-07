@@ -22,6 +22,8 @@ export class AgentEntity {
     private status: SyncStatus,
     public readonly createdAt: Date,
     private updateDate: Date,
+    // Deleted agents are kept, so calls and cases can still show them.
+    private deletionDate: Date | null,
   ) {}
 
   // Pending until Vapi has the assistant.
@@ -41,6 +43,7 @@ export class AgentEntity {
       'pending',
       now,
       now,
+      null,
     );
   }
 
@@ -71,5 +74,9 @@ export class AgentEntity {
   // Sent to the engine as updated_at, so it can drop a stale snapshot.
   public get updatedAt(): Date {
     return this.updateDate;
+  }
+
+  public get deletedAt(): Date | null {
+    return this.deletionDate;
   }
 }

@@ -64,9 +64,15 @@ export const agents = pgTable(
     syncStatus: varchar({ length: 16 }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
+    // Deleted agents stay, so calls and cases can still show them.
+    deletedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
-    uniqueIndex('agent_phone_number_idx').on(table.phoneNumberId),
+    // One agent per number among the live ones, so deleting an agent frees
+    // its number for a new one.
+    uniqueIndex('agent_phone_number_idx')
+      .on(table.phoneNumberId)
+      .where(sql`${table.deletedAt} IS NULL`),
     index('agent_business_idx').on(table.businessId),
   ],
 );
