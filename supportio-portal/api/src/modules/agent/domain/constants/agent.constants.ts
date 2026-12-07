@@ -34,5 +34,5 @@ export type SyncStatus = (typeof SYNC_STATUSES)[number];
 // The platform runs one LLM for every agent; businesses don't choose it.
 // Vapi runs it on calls, and the call engine gets the same values.
 export const LLM_PROVIDER = 'groq';
-export const LLM_MODEL = 'llama-3.3-70b-versatile';
+export const LLM_MODEL = 'openai/gpt-oss-120b';
 export const LLM_TEMPERATURE = 0.7;
