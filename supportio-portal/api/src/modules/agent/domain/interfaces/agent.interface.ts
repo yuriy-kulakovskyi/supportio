@@ -8,3 +8,16 @@ export interface NewAgent extends AgentPersonaData {
   language?: string;
   maxCallDuration?: number;
 }
+
+// Only what the business wants changed. Absent keeps the current value;
+// null clears an optional text.
+export interface AgentChanges {
+  phoneNumberId?: string;
+  name?: string;
+  systemPrompt?: string;
+  description?: string | null;
+  greeting?: string | null;
+  voice?: string;
+  language?: string;
+  maxCallDuration?: number;
+}

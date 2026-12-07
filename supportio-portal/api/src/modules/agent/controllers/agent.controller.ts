@@ -1,15 +1,28 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 
 import {
   type CreateAgentDto,
   createAgentSchema,
 } from '@modules/agent/application/handlers/dto/create-agent.dto';
 import {
+  type UpdateAgentDto,
+  updateAgentSchema,
+} from '@modules/agent/application/handlers/dto/update-agent.dto';
+import {
   AgentDto,
   toAgentDto,
 } from '@modules/agent/application/handlers/presenters/agent.presenter';
 import { CreateAgentUseCase } from '@modules/agent/application/usecases/create-agent.usecase';
 import { GetAgentUseCase } from '@modules/agent/application/usecases/get-agent.usecase';
+import { UpdateAgentUseCase } from '@modules/agent/application/usecases/update-agent.usecase';
 import { BusinessId } from '@presentation/decorators/business-id.decorator';
 import { AuthGuard } from '@presentation/guards/auth.guard';
 import { BusinessThrottlerGuard } from '@presentation/guards/business-throttler.guard';
@@ -22,6 +35,7 @@ export class AgentController {
   constructor(
     private readonly createAgentUseCase: CreateAgentUseCase,
     private readonly getAgentUseCase: GetAgentUseCase,
+    private readonly updateAgentUseCase: UpdateAgentUseCase,
   ) {}
 
   @Post()
@@ -42,6 +56,20 @@ export class AgentController {
     @Param('id') agentId: string,
   ): Promise<AgentDto> {
     const agent = await this.getAgentUseCase.execute({ businessId, agentId });
+    return toAgentDto(agent);
+  }
+
+  @Patch(':id')
+  async updateAgent(
+    @Body(new ZodValidationPipe(updateAgentSchema)) body: UpdateAgentDto,
+    @BusinessId() businessId: string,
+    @Param('id') agentId: string,
+  ): Promise<AgentDto> {
+    const agent = await this.updateAgentUseCase.execute({
+      businessId,
+      agentId,
+      changes: body,
+    });
     return toAgentDto(agent);
   }
 }

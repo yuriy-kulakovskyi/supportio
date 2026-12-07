@@ -68,4 +68,73 @@ describe('AgentEntity', () => {
       InvalidCallSettingsError,
     );
   });
+
+  describe('update', () => {
+    const LATER = new Date('2026-12-08T10:00:00Z');
+
+    it('changes only the given fields and keeps createdAt', () => {
+      const agent = create({ description: 'Bookings', greeting: 'Hi!' });
+
+      agent.update({ name: 'Reception', maxCallDuration: 300 }, LATER);
+
+      expect(agent.persona.name).toBe('Reception');
+      expect(agent.persona.systemPrompt).toBe('You answer calls for Acme.');
+      expect(agent.persona.description).toBe('Bookings');
+      expect(agent.persona.greeting).toBe('Hi!');
+      expect(agent.callSettings.maxCallDuration).toBe(300);
+      expect(agent.callSettings.voice).toBe('vapi:Elliot');
+      expect(agent.phoneNumberId).toBe('pn_1');
+      expect(agent.createdAt).toBe(NOW);
+      expect(agent.updatedAt).toBe(LATER);
+    });
+
+    it('clears an optional text with null', () => {
+      const agent = create({ description: 'Bookings', greeting: 'Hi!' });
+
+      agent.update({ description: null }, LATER);
+
+      expect(agent.persona.description).toBeNull();
+      expect(agent.persona.greeting).toBe('Hi!');
+    });
+
+    it('moves the agent to another number', () => {
+      const agent = create();
+
+      agent.update({ phoneNumberId: 'pn_2' }, LATER);
+
+      expect(agent.phoneNumberId).toBe('pn_2');
+    });
+
+    it('is pending again after a synced agent changes', () => {
+      const synced = create();
+      const agent = new AgentEntity(
+        synced.id,
+        synced.businessId,
+        synced.phoneNumberId,
+        synced.persona,
+        synced.callSettings,
+        true,
+        'asst_1',
+        'synced',
+        NOW,
+        NOW,
+        null,
+      );
+
+      agent.update({ greeting: 'Hello' }, LATER);
+
+      expect(agent.syncStatus).toBe('pending');
+      expect(agent.vapiAssistantId).toBe('asst_1');
+    });
+
+    it('changes nothing when a change breaks a rule', () => {
+      const agent = create();
+
+      expect(() =>
+        agent.update({ name: 'Reception', language: 'de' }, LATER),
+      ).toThrow(InvalidCallSettingsError);
+      expect(agent.persona.name).toBe('Front desk');
+      expect(agent.updatedAt).toBe(NOW);
+    });
+  });
 });

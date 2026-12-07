@@ -1,0 +1,144 @@
+import { AgentService } from '@modules/agent/application/services/agent.service';
+import { UpdateAgentUseCase } from '@modules/agent/application/usecases/update-agent.usecase';
+import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
+import {
+  AgentNotFoundError,
+  InvalidAgentPersonaError,
+  PhoneNumberTakenError,
+} from '@modules/agent/domain/errors/agent.errors';
+import { AgentChanges } from '@modules/agent/domain/interfaces/agent.interface';
+import { InMemoryAgentRepository } from '@modules/agent/tests/fakes/in-memory-agent.repository';
+import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
+import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
+import { PhoneNumberNotFoundError } from '@modules/phone_number/domain/errors/phone-number.errors';
+import { InMemoryPhoneNumberRepository } from '@modules/phone_number/tests/fakes/in-memory-phone-number.repository';
+
+const CREATED_AT = new Date('2026-12-07T10:00:00Z');
+const NOW = new Date('2026-12-08T10:00:00Z');
+
+describe('UpdateAgentUseCase', () => {
+  let agents: InMemoryAgentRepository;
+  let phoneNumbers: InMemoryPhoneNumberRepository;
+  let useCase: UpdateAgentUseCase;
+
+  const rent = (id: string, number: string, businessId = 'usr_1') =>
+    phoneNumbers.save(
+      PhoneNumberEntity.create(
+        {
+          id,
+          businessId,
+          number,
+          twilioSid: `PN_${id}`,
+          vapiPhoneNumberId: `vapi_${id}`,
+        },
+        CREATED_AT,
+      ),
+    );
+
+  const store = (id: string, phoneNumberId: string) =>
+    agents.save(
+      AgentEntity.create(
+        {
+          id,
+          businessId: 'usr_1',
+          phoneNumberId,
+          name: 'Front desk',
+          systemPrompt: 'You answer calls for Acme.',
+        },
+        CREATED_AT,
+      ),
+    );
+
+  const update = (
+    changes: AgentChanges,
+    agentId = 'agent_1',
+    businessId = 'usr_1',
+  ) => useCase.execute({ businessId, agentId, changes });
+
+  beforeEach(async () => {
+    jest.useFakeTimers().setSystemTime(NOW);
+    agents = new InMemoryAgentRepository();
+    phoneNumbers = new InMemoryPhoneNumberRepository();
+    useCase = new UpdateAgentUseCase(
+      new AgentService(agents),
+      new PhoneNumberService(phoneNumbers),
+    );
+    await rent('pn_1', '+14155550001');
+    await store('agent_1', 'pn_1');
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('saves the changes, sets updatedAt and keeps createdAt', async () => {
+    const agent = await update({ name: 'Reception', description: 'Bookings' });
+
+    expect(agents.rows.get('agent_1')).toBe(agent);
+    expect(agent.persona.name).toBe('Reception');
+    expect(agent.persona.description).toBe('Bookings');
+    expect(agent.syncStatus).toBe('pending');
+    expect(agent.createdAt).toEqual(CREATED_AT);
+    expect(agent.updatedAt).toEqual(NOW);
+  });
+
+  it('moves the agent to another of the business’s numbers', async () => {
+    await rent('pn_2', '+14155550002');
+
+    const agent = await update({ phoneNumberId: 'pn_2' });
+
+    expect(agent.phoneNumberId).toBe('pn_2');
+  });
+
+  it('accepts the agent’s own number as a change', async () => {
+    const agent = await update({ phoneNumberId: 'pn_1', name: 'Reception' });
+
+    expect(agent.phoneNumberId).toBe('pn_1');
+    expect(agent.persona.name).toBe('Reception');
+  });
+
+  it('refuses a move onto a number that has another agent', async () => {
+    await rent('pn_2', '+14155550002');
+    await store('agent_2', 'pn_2');
+
+    await expect(update({ phoneNumberId: 'pn_2' })).rejects.toThrow(
+      PhoneNumberTakenError,
+    );
+    expect(agents.rows.get('agent_2')?.phoneNumberId).toBe('pn_2');
+  });
+
+  it.each([
+    ['another business’s number', 'usr_2'],
+    ['a released number', 'usr_1'],
+  ])('answers 404 for a move onto %s', async (_case, owner) => {
+    await rent('pn_2', '+14155550002', owner);
+    if (owner === 'usr_1') {
+      const number = await phoneNumbers.findActiveById('pn_2', 'usr_1');
+      number!.release(NOW);
+      await phoneNumbers.save(number!);
+    }
+
+    await expect(update({ phoneNumberId: 'pn_2' })).rejects.toThrow(
+      PhoneNumberNotFoundError,
+    );
+    expect(agents.rows.get('agent_1')?.phoneNumberId).toBe('pn_1');
+  });
+
+  it.each([
+    ['another business', 'agent_1', 'usr_2'],
+    ['an unknown id', 'agent_9', 'usr_1'],
+  ])('answers 404 for %s', async (_case, agentId, businessId) => {
+    await expect(update({ name: 'X1' }, agentId, businessId)).rejects.toThrow(
+      AgentNotFoundError,
+    );
+  });
+
+  it('keeps the agent when a change breaks a rule', async () => {
+    await expect(update({ systemPrompt: ' ' })).rejects.toThrow(
+      InvalidAgentPersonaError,
+    );
+    expect(agents.rows.get('agent_1')?.persona.systemPrompt).toBe(
+      'You answer calls for Acme.',
+    );
+  });
+});

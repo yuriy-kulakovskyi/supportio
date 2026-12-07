@@ -6,7 +6,10 @@ import {
 } from '@modules/agent/domain/constants/agent.constants';
 import { AgentPersona } from '@modules/agent/domain/value_objects/agent-persona';
 import { CallSettings } from '@modules/agent/domain/value_objects/call-settings';
-import { NewAgent } from '@modules/agent/domain/interfaces/agent.interface';
+import {
+  AgentChanges,
+  NewAgent,
+} from '@modules/agent/domain/interfaces/agent.interface';
 
 // The AI assistant that answers one rented phone number. The portal owns it:
 // changes go to Vapi first, then to the call engine as a snapshot.
@@ -45,6 +48,36 @@ export class AgentEntity {
       now,
       null,
     );
+  }
+
+  // Both value objects are rebuilt from the merged values, so an update meets
+  // the same rules as a create. Pending again until Vapi has the change.
+  public update(changes: AgentChanges, now: Date): void {
+    const persona = new AgentPersona({
+      name: changes.name ?? this.agentPersona.name,
+      systemPrompt: changes.systemPrompt ?? this.agentPersona.systemPrompt,
+      description:
+        changes.description !== undefined
+          ? changes.description
+          : this.agentPersona.description,
+      greeting:
+        changes.greeting !== undefined
+          ? changes.greeting
+          : this.agentPersona.greeting,
+    });
+    const callSettings = new CallSettings({
+      voice: changes.voice ?? this.agentCallSettings.voice,
+      language: changes.language ?? this.agentCallSettings.language,
+      maxCallDuration:
+        changes.maxCallDuration ?? this.agentCallSettings.maxCallDuration,
+    });
+
+    this.assignedPhoneNumberId =
+      changes.phoneNumberId ?? this.assignedPhoneNumberId;
+    this.agentPersona = persona;
+    this.agentCallSettings = callSettings;
+    this.status = 'pending';
+    this.updateDate = now;
   }
 
   public get phoneNumberId(): string {
