@@ -3,6 +3,15 @@ import {
   OutboxStatus,
 } from '@modules/messaging/domain/constants/messaging.constants';
 
+// The Phase 3 envelope, exactly as the call engine reads it.
+export interface Envelope {
+  event_id: string;
+  type: string;
+  version: number;
+  occurred_at: string;
+  payload: Record<string, unknown>;
+}
+
 export interface NewOutboxMessage {
   id: string;
   type: string;
@@ -59,6 +68,18 @@ export class OutboxMessageEntity {
       null,
       null,
     );
+  }
+
+  // Only the relay calls this, right before sending: it is the one place the
+  // secrets meet the payload.
+  public toEnvelope(): Envelope {
+    return {
+      event_id: this.id,
+      type: this.type,
+      version: this.version,
+      occurred_at: this.occurredAt.toISOString(),
+      payload: { ...this.payload, ...(this.secretValues ?? {}) },
+    };
   }
 
   public get secrets(): Record<string, string> | null {

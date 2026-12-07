@@ -25,4 +25,25 @@ export class OutboxService {
     await this.outbox.add(queued);
     return queued;
   }
+
+  claimBatch(limit: number, now: Date): Promise<OutboxMessageEntity[]> {
+    return this.outbox.claimBatch(limit, now);
+  }
+
+  markSent(id: string, now: Date): Promise<void> {
+    return this.outbox.markSent(id, now);
+  }
+
+  markRetry(
+    id: string,
+    attempts: number,
+    error: string,
+    availableAt: Date,
+  ): Promise<void> {
+    return this.outbox.markRetry(id, attempts, error, availableAt);
+  }
+
+  markFailed(id: string, attempts: number, error: string): Promise<void> {
+    return this.outbox.markFailed(id, attempts, error);
+  }
 }
