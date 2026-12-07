@@ -62,5 +62,7 @@ function requireEnv(name: string): string {
     ListPhoneNumbersUseCase,
     ReleasePhoneNumberUseCase,
   ],
+  // Agents check that their number is the business's and still rented.
+  exports: [PhoneNumberService],
 })
 export class PhoneNumberModule {}

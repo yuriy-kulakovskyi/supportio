@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 
+import { AgentModule } from '@modules/agent/agent.module';
 import { BusinessModule } from '@modules/business/business.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
 import {
@@ -27,6 +28,7 @@ import { SuccessResponseInterceptor } from '@shared/interceptors/success-respons
     ]),
     BusinessModule,
     PhoneNumberModule,
+    AgentModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: IpThrottlerGuard },

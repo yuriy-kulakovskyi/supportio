@@ -1,0 +1,47 @@
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+
+import {
+  type CreateAgentDto,
+  createAgentSchema,
+} from '@modules/agent/application/handlers/dto/create-agent.dto';
+import {
+  AgentDto,
+  toAgentDto,
+} from '@modules/agent/application/handlers/presenters/agent.presenter';
+import { CreateAgentUseCase } from '@modules/agent/application/usecases/create-agent.usecase';
+import { GetAgentUseCase } from '@modules/agent/application/usecases/get-agent.usecase';
+import { BusinessId } from '@presentation/decorators/business-id.decorator';
+import { AuthGuard } from '@presentation/guards/auth.guard';
+import { BusinessThrottlerGuard } from '@presentation/guards/business-throttler.guard';
+import { ZodValidationPipe } from '@shared/pipes/zod-validation.pipe';
+
+@Controller('agents')
+// AuthGuard first: the throttler counts per business, which AuthGuard resolves.
+@UseGuards(AuthGuard, BusinessThrottlerGuard)
+export class AgentController {
+  constructor(
+    private readonly createAgentUseCase: CreateAgentUseCase,
+    private readonly getAgentUseCase: GetAgentUseCase,
+  ) {}
+
+  @Post()
+  async createAgent(
+    @Body(new ZodValidationPipe(createAgentSchema)) body: CreateAgentDto,
+    @BusinessId() businessId: string,
+  ): Promise<AgentDto> {
+    const agent = await this.createAgentUseCase.execute({
+      ...body,
+      businessId,
+    });
+    return toAgentDto(agent);
+  }
+
+  @Get(':id')
+  async getAgent(
+    @BusinessId() businessId: string,
+    @Param('id') agentId: string,
+  ): Promise<AgentDto> {
+    const agent = await this.getAgentUseCase.execute({ businessId, agentId });
+    return toAgentDto(agent);
+  }
+}
