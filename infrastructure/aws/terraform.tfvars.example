@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (ignored by git) to change the defaults.
+region             = "eu-central-1"
+use_kms            = false
+create_access_keys = false

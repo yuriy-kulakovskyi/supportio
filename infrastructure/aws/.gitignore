@@ -1,0 +1,11 @@
+# Local state holds resource details and, if access keys are ever created
+# here, their secrets: never committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+# Per-person settings; terraform.tfvars.example shows the shape.
+*.tfvars
+!*.tfvars.example
