@@ -9,6 +9,10 @@ export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 export const RELAY_BATCH_SIZE = 20;
 export const RELAY_LEASE_MS = 60_000;
 
+// How long the relay waits between runs when the outbox has no backlog; with
+// one, it runs again at once.
+export const RELAY_POLL_MS = 2_000;
+
 // A failed send waits 5 s, then twice as long each time, up to 15 minutes.
 // After the last attempt the message is failed and needs a person.
 export const RETRY_BASE_DELAY_MS = 5_000;
