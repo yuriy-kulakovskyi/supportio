@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -74,5 +75,36 @@ export const agents = pgTable(
       .on(table.phoneNumberId)
       .where(sql`${table.deletedAt} IS NULL`),
     index('agent_business_idx').on(table.businessId),
+  ],
+);
+
+// Messages to the call engine, written in the same transaction as the change
+// that caused them and sent later by the relay, so a message leaves only for
+// a committed change and is never lost while SQS is down.
+export const outboxMessages = pgTable(
+  'outbox_message',
+  {
+    // Sent as the envelope's event_id, so the engine can drop duplicates.
+    id: uuid().primaryKey(),
+    type: varchar({ length: 64 }).notNull(),
+    version: integer().notNull(),
+    payload: jsonb().$type<Record<string, unknown>>().notNull(),
+    // Kept apart from the payload and cleared once the row is sent or failed,
+    // so a secret never stays in the table.
+    secrets: jsonb().$type<Record<string, string>>(),
+    occurredAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    status: varchar({ length: 16 }).notNull(),
+    attempts: integer().notNull(),
+    availableAt: timestamp({ withTimezone: true }).notNull(),
+    lockedUntil: timestamp({ withTimezone: true }),
+    lastError: text(),
+    sentAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    // The relay only ever looks for pending rows that are due.
+    index('outbox_message_pending_idx')
+      .on(table.availableAt)
+      .where(sql`${table.status} = 'pending'`),
   ],
 );
