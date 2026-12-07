@@ -8,6 +8,9 @@ export abstract class AgentRepository {
     businessId: string,
   ): Promise<AgentEntity | null>;
 
+  // The business's live agents, newest first.
+  abstract findByBusiness(businessId: string): Promise<AgentEntity[]>;
+
   // Creates or updates the agent. False when its number already has another
   // live agent: decided by the unique index, so two concurrent creates or
   // moves onto one number can't both succeed.

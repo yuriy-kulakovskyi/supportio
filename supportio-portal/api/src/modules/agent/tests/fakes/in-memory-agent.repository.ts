@@ -10,6 +10,17 @@ export class InMemoryAgentRepository extends AgentRepository {
     return Promise.resolve(live ? row : null);
   }
 
+  findByBusiness(businessId: string): Promise<AgentEntity[]> {
+    const live = [...this.rows.values()]
+      .filter((row) => row.businessId === businessId && !row.deletedAt)
+      .sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() ||
+          b.id.localeCompare(a.id),
+      );
+    return Promise.resolve(live);
+  }
+
   // Like the partial unique index: one live agent per number.
   save(agent: AgentEntity): Promise<boolean> {
     const taken =

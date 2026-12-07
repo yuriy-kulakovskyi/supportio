@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { agents } from '@drizzle/db/schema';
@@ -33,6 +33,16 @@ export class DrizzleAgentRepository extends AgentRepository {
       )
       .limit(1);
     return row ? toEntity(row) : null;
+  }
+
+  async findByBusiness(businessId: string): Promise<AgentEntity[]> {
+    const rows = await this.db
+      .select()
+      .from(agents)
+      .where(and(eq(agents.businessId, businessId), isNull(agents.deletedAt)))
+      // The id breaks ties, so agents created together keep a stable order.
+      .orderBy(desc(agents.createdAt), desc(agents.id));
+    return rows.map(toEntity);
   }
 
   async save(agent: AgentEntity): Promise<boolean> {

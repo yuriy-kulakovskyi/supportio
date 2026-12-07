@@ -11,6 +11,10 @@ export class AgentService {
     return this.agents.findById(id, businessId);
   }
 
+  findByBusiness(businessId: string): Promise<AgentEntity[]> {
+    return this.agents.findByBusiness(businessId);
+  }
+
   save(agent: AgentEntity): Promise<boolean> {
     return this.agents.save(agent);
   }

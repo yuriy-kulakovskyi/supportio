@@ -22,6 +22,7 @@ import {
 } from '@modules/agent/application/handlers/presenters/agent.presenter';
 import { CreateAgentUseCase } from '@modules/agent/application/usecases/create-agent.usecase';
 import { GetAgentUseCase } from '@modules/agent/application/usecases/get-agent.usecase';
+import { ListAgentsUseCase } from '@modules/agent/application/usecases/list-agents.usecase';
 import { UpdateAgentUseCase } from '@modules/agent/application/usecases/update-agent.usecase';
 import { BusinessId } from '@presentation/decorators/business-id.decorator';
 import { AuthGuard } from '@presentation/guards/auth.guard';
@@ -35,6 +36,7 @@ export class AgentController {
   constructor(
     private readonly createAgentUseCase: CreateAgentUseCase,
     private readonly getAgentUseCase: GetAgentUseCase,
+    private readonly listAgentsUseCase: ListAgentsUseCase,
     private readonly updateAgentUseCase: UpdateAgentUseCase,
   ) {}
 
@@ -48,6 +50,12 @@ export class AgentController {
       businessId,
     });
     return toAgentDto(agent);
+  }
+
+  @Get()
+  async listAgents(@BusinessId() businessId: string): Promise<AgentDto[]> {
+    const agents = await this.listAgentsUseCase.execute(businessId);
+    return agents.map(toAgentDto);
   }
 
   @Get(':id')
