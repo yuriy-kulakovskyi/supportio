@@ -3,22 +3,29 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 
 import { AgentService } from '@modules/agent/application/services/agent.service';
+import { AssistantService } from '@modules/agent/application/services/assistant.service';
 import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
-import { PhoneNumberTakenError } from '@modules/agent/domain/errors/agent.errors';
+import {
+  AgentNotLiveError,
+  PhoneNumberTakenError,
+} from '@modules/agent/domain/errors/agent.errors';
 import { NewAgent } from '@modules/agent/domain/interfaces/agent.interface';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import {
   PhoneNumberBusyError,
   PhoneNumberNotFoundError,
 } from '@modules/phone_number/domain/errors/phone-number.errors';
+import { UpstreamUnavailableError } from '@shared/errors/upstream.error';
 
 export type CreateAgentCommand = Omit<NewAgent, 'id'>;
 
-// Local only for now: the agent stays pending until it is synced to Vapi.
+// Stores the agent first, so a Vapi failure never loses what the business
+// entered, then puts it live in Vapi.
 @Injectable()
 export class CreateAgentUseCase {
   constructor(
     private readonly agents: AgentService,
+    private readonly assistants: AssistantService,
     private readonly phoneNumbers: PhoneNumberService,
   ) {}
 
@@ -30,8 +37,8 @@ export class CreateAgentUseCase {
     );
     if (!phoneNumber) throw new PhoneNumberNotFoundError();
 
-    // The number's lock keeps a release from running between the check and
-    // the save, which would leave the agent on a number nobody holds.
+    // Held through the Vapi sync too, so a release can't remove the number
+    // from Vapi while the assistant is being attached to it.
     const lock = await this.phoneNumbers.tryLock(phoneNumber.number);
     if (!lock) throw new PhoneNumberBusyError();
 
@@ -51,6 +58,16 @@ export class CreateAgentUseCase {
         new Date(),
       );
       if (!(await this.agents.save(agent))) throw new PhoneNumberTakenError();
+
+      try {
+        await this.assistants.sync(agent, phoneNumber.vapiPhoneNumberId);
+      } catch (error) {
+        if (!(error instanceof UpstreamUnavailableError)) throw error;
+        agent.markFailed();
+        await this.agents.save(agent);
+        throw new AgentNotLiveError();
+      }
+      await this.agents.save(agent);
       return agent;
     } finally {
       await lock.release();

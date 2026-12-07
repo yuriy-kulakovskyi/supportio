@@ -69,6 +69,30 @@ describe('AgentEntity', () => {
     );
   });
 
+  describe('sync', () => {
+    it('keeps the assistant id and is synced, without moving updatedAt', () => {
+      const agent = create();
+
+      agent.linkAssistant('asst_1');
+      agent.markSynced();
+
+      expect(agent.vapiAssistantId).toBe('asst_1');
+      expect(agent.syncStatus).toBe('synced');
+      expect(agent.updatedAt).toBe(NOW);
+    });
+
+    it('can be marked failed and keeps its assistant', () => {
+      const agent = create();
+      agent.linkAssistant('asst_1');
+
+      agent.markFailed();
+
+      expect(agent.syncStatus).toBe('failed');
+      expect(agent.vapiAssistantId).toBe('asst_1');
+      expect(agent.updatedAt).toBe(NOW);
+    });
+  });
+
   describe('update', () => {
     const LATER = new Date('2026-12-08T10:00:00Z');
 

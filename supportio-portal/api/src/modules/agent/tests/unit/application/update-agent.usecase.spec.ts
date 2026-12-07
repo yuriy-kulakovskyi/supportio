@@ -1,12 +1,15 @@
 import { AgentService } from '@modules/agent/application/services/agent.service';
+import { AssistantService } from '@modules/agent/application/services/assistant.service';
 import { UpdateAgentUseCase } from '@modules/agent/application/usecases/update-agent.usecase';
 import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
 import {
   AgentNotFoundError,
+  AgentNotLiveError,
   InvalidAgentPersonaError,
   PhoneNumberTakenError,
 } from '@modules/agent/domain/errors/agent.errors';
 import { AgentChanges } from '@modules/agent/domain/interfaces/agent.interface';
+import { FakeAssistantRepository } from '@modules/agent/tests/fakes/fake-assistant.repository';
 import { InMemoryAgentRepository } from '@modules/agent/tests/fakes/in-memory-agent.repository';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
@@ -22,6 +25,7 @@ const NOW = new Date('2026-12-08T10:00:00Z');
 describe('UpdateAgentUseCase', () => {
   let agents: InMemoryAgentRepository;
   let phoneNumbers: InMemoryPhoneNumberRepository;
+  let assistants: FakeAssistantRepository;
   let useCase: UpdateAgentUseCase;
 
   const rent = (id: string, number: string, businessId = 'usr_1') =>
@@ -62,8 +66,10 @@ describe('UpdateAgentUseCase', () => {
     jest.useFakeTimers().setSystemTime(NOW);
     agents = new InMemoryAgentRepository();
     phoneNumbers = new InMemoryPhoneNumberRepository();
+    assistants = new FakeAssistantRepository();
     useCase = new UpdateAgentUseCase(
       new AgentService(agents),
+      new AssistantService(assistants),
       new PhoneNumberService(phoneNumbers),
     );
     await rent('pn_1', '+14155550001');
@@ -80,7 +86,7 @@ describe('UpdateAgentUseCase', () => {
     expect(agents.rows.get('agent_1')).toBe(agent);
     expect(agent.persona.name).toBe('Reception');
     expect(agent.persona.description).toBe('Bookings');
-    expect(agent.syncStatus).toBe('pending');
+    expect(agent.syncStatus).toBe('synced');
     expect(agent.createdAt).toEqual(CREATED_AT);
     expect(agent.updatedAt).toEqual(NOW);
   });
@@ -170,5 +176,69 @@ describe('UpdateAgentUseCase', () => {
     expect(agents.rows.get('agent_1')?.persona.systemPrompt).toBe(
       'You answer calls for Acme.',
     );
+  });
+
+  describe('Vapi sync', () => {
+    // The agent as it is after a successful create: live on pn_1.
+    const live = async () => {
+      const agent = agents.rows.get('agent_1')!;
+      agent.linkAssistant('asst_1');
+      agent.markSynced();
+      await agents.save(agent);
+      assistants.numbers.set('vapi_pn_1', 'asst_1');
+    };
+
+    it('updates the existing assistant instead of creating one', async () => {
+      await live();
+
+      const agent = await update({ name: 'Reception' });
+
+      expect(assistants.updated).toEqual(['asst_1']);
+      expect(assistants.created.size).toBe(0);
+      expect(agent.syncStatus).toBe('synced');
+    });
+
+    it('creates the assistant when the agent never got one', async () => {
+      const agent = await update({ name: 'Reception' });
+
+      expect(agent.vapiAssistantId).toBe('asst_1');
+      expect(assistants.numbers.get('vapi_pn_1')).toBe('asst_1');
+      expect(agent.syncStatus).toBe('synced');
+    });
+
+    it('moves the assistant to the new number and frees the old one', async () => {
+      await live();
+      await rent('pn_2', '+14155550002');
+
+      await update({ phoneNumberId: 'pn_2' });
+
+      expect(assistants.numbers.get('vapi_pn_1')).toBeNull();
+      expect(assistants.numbers.get('vapi_pn_2')).toBe('asst_1');
+    });
+
+    it('keeps the change as failed when Vapi fails, and answers 502', async () => {
+      await live();
+      assistants.failUpdate = true;
+
+      await expect(update({ name: 'Reception' })).rejects.toThrow(
+        AgentNotLiveError,
+      );
+
+      const stored = agents.rows.get('agent_1')!;
+      expect(stored.persona.name).toBe('Reception');
+      expect(stored.syncStatus).toBe('failed');
+      expect(stored.vapiAssistantId).toBe('asst_1');
+    });
+
+    it('releases the target’s lock when the sync of a move fails', async () => {
+      await live();
+      await rent('pn_2', '+14155550002');
+      assistants.failAttach = true;
+
+      await expect(update({ phoneNumberId: 'pn_2' })).rejects.toThrow(
+        AgentNotLiveError,
+      );
+      expect(phoneNumbers.locked.size).toBe(0);
+    });
   });
 });

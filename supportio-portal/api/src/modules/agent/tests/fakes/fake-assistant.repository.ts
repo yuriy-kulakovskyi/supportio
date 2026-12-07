@@ -1,0 +1,47 @@
+import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
+import { AssistantRepository } from '@modules/agent/infrastructure/repositories/assistant.repository';
+import { UpstreamUnavailableError } from '@shared/errors/upstream.error';
+
+export class FakeAssistantRepository extends AssistantRepository {
+  // Assistant id → the secret it was created with.
+  readonly created = new Map<string, string>();
+  readonly updated: string[] = [];
+  // Vapi phone number id → attached assistant id, or null once detached.
+  readonly numbers = new Map<string, string | null>();
+  failCreate = false;
+  failUpdate = false;
+  failAttach = false;
+
+  create(_agent: AgentEntity, webhookSecret: string): Promise<string> {
+    if (this.failCreate) return this.unavailable();
+    const id = `asst_${this.created.size + 1}`;
+    this.created.set(id, webhookSecret);
+    return Promise.resolve(id);
+  }
+
+  update(assistantId: string): Promise<void> {
+    if (this.failUpdate) return this.unavailable();
+    this.updated.push(assistantId);
+    return Promise.resolve();
+  }
+
+  rotateSecret(assistantId: string, webhookSecret: string): Promise<void> {
+    this.created.set(assistantId, webhookSecret);
+    return Promise.resolve();
+  }
+
+  attachNumber(
+    vapiPhoneNumberId: string,
+    assistantId: string | null,
+  ): Promise<void> {
+    if (this.failAttach) return this.unavailable();
+    this.numbers.set(vapiPhoneNumberId, assistantId);
+    return Promise.resolve();
+  }
+
+  private unavailable<T>(): Promise<T> {
+    return Promise.reject(
+      new UpstreamUnavailableError('Voice platform is unavailable.'),
+    );
+  }
+}

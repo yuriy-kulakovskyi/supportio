@@ -1,12 +1,15 @@
 import { AgentService } from '@modules/agent/application/services/agent.service';
+import { AssistantService } from '@modules/agent/application/services/assistant.service';
 import {
   CreateAgentCommand,
   CreateAgentUseCase,
 } from '@modules/agent/application/usecases/create-agent.usecase';
 import {
+  AgentNotLiveError,
   InvalidAgentPersonaError,
   PhoneNumberTakenError,
 } from '@modules/agent/domain/errors/agent.errors';
+import { FakeAssistantRepository } from '@modules/agent/tests/fakes/fake-assistant.repository';
 import { InMemoryAgentRepository } from '@modules/agent/tests/fakes/in-memory-agent.repository';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
@@ -21,6 +24,7 @@ const NOW = new Date('2026-12-07T10:00:00Z');
 describe('CreateAgentUseCase', () => {
   let agents: InMemoryAgentRepository;
   let phoneNumbers: InMemoryPhoneNumberRepository;
+  let assistants: FakeAssistantRepository;
   let useCase: CreateAgentUseCase;
 
   const rent = (id: string, number: string, businessId = 'usr_1') =>
@@ -50,8 +54,10 @@ describe('CreateAgentUseCase', () => {
     jest.useFakeTimers().setSystemTime(NOW);
     agents = new InMemoryAgentRepository();
     phoneNumbers = new InMemoryPhoneNumberRepository();
+    assistants = new FakeAssistantRepository();
     useCase = new CreateAgentUseCase(
       new AgentService(agents),
+      new AssistantService(assistants),
       new PhoneNumberService(phoneNumbers),
     );
     await rent('pn_1', '+14155550001');
@@ -61,14 +67,16 @@ describe('CreateAgentUseCase', () => {
     jest.useRealTimers();
   });
 
-  it('stores a pending agent on the business’s number', async () => {
+  it('stores the agent and puts it live on the business’s number', async () => {
     const agent = await create({ description: 'Bookings for Acme' });
 
     expect(agents.rows.get(agent.id)).toBe(agent);
     expect(agent.businessId).toBe('usr_1');
     expect(agent.phoneNumberId).toBe('pn_1');
     expect(agent.persona.description).toBe('Bookings for Acme');
-    expect(agent.syncStatus).toBe('pending');
+    expect(agent.syncStatus).toBe('synced');
+    expect(agent.vapiAssistantId).toBe('asst_1');
+    expect(assistants.numbers.get('vapi_pn_1')).toBe('asst_1');
     expect(agent.createdAt).toEqual(NOW);
     expect(agent.updatedAt).toEqual(NOW);
   });
@@ -128,5 +136,50 @@ describe('CreateAgentUseCase', () => {
       InvalidAgentPersonaError,
     );
     expect(agents.rows.size).toBe(0);
+  });
+
+  it('creates the assistant with a fresh secret of 32 random bytes', async () => {
+    await create();
+
+    const secret = assistants.created.get('asst_1');
+    expect(Buffer.from(secret!, 'base64url')).toHaveLength(32);
+  });
+
+  it('never puts the secret on the agent', async () => {
+    const agent = await create();
+
+    expect(JSON.stringify(agent)).not.toContain(
+      assistants.created.get('asst_1'),
+    );
+  });
+
+  it('keeps the agent as failed when Vapi fails, and answers 502', async () => {
+    assistants.failCreate = true;
+
+    await expect(create()).rejects.toThrow(AgentNotLiveError);
+
+    const [stored] = agents.rows.values();
+    expect(stored.syncStatus).toBe('failed');
+    expect(stored.vapiAssistantId).toBeNull();
+    expect(phoneNumbers.locked.size).toBe(0);
+  });
+
+  it('keeps the assistant id when only the attach fails', async () => {
+    assistants.failAttach = true;
+
+    await expect(create()).rejects.toThrow(AgentNotLiveError);
+
+    const [stored] = agents.rows.values();
+    expect(stored.syncStatus).toBe('failed');
+    expect(stored.vapiAssistantId).toBe('asst_1');
+  });
+
+  it('calls Vapi only once the agent is stored', async () => {
+    await create();
+    await expect(create({ name: 'Another' })).rejects.toThrow(
+      PhoneNumberTakenError,
+    );
+
+    expect(assistants.created.size).toBe(1);
   });
 });

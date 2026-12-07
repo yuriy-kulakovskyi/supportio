@@ -80,6 +80,23 @@ export class AgentEntity {
     this.updateDate = now;
   }
 
+  // The sync methods below leave updatedAt alone: syncing is not a change
+  // to the agent, and the engine compares updatedAt to drop stale snapshots.
+
+  // Kept as soon as Vapi returns it, so a sync that fails later never makes
+  // a retry create a second assistant.
+  public linkAssistant(assistantId: string): void {
+    this.assistantId = assistantId;
+  }
+
+  public markSynced(): void {
+    this.status = 'synced';
+  }
+
+  public markFailed(): void {
+    this.status = 'failed';
+  }
+
   public get phoneNumberId(): string {
     return this.assignedPhoneNumberId;
   }
