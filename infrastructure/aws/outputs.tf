@@ -53,3 +53,7 @@ output "portal_secret_access_key" {
   value     = var.create_access_keys ? aws_iam_access_key.portal[0].secret : null
   sensitive = true
 }
+
+output "alerts_topic" {
+  value = aws_sns_topic.alerts.arn
+}

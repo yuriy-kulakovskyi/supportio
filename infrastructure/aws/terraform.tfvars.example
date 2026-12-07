@@ -2,3 +2,4 @@
 region             = "eu-central-1"
 use_kms            = false
 create_access_keys = false
+alert_email        = "you@example.com"

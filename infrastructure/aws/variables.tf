@@ -23,3 +23,8 @@ variable "create_access_keys" {
   type        = bool
   default     = false
 }
+
+variable "alert_email" {
+  description = "Where alerts go (dead letters on either queue). Set in terraform.tfvars."
+  type        = string
+}
