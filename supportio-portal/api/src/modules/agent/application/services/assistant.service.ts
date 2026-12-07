@@ -20,10 +20,7 @@ export class AssistantService {
     previousVapiPhoneNumberId?: string,
   ): Promise<void> {
     if (agent.vapiAssistantId === null) {
-      // Lives only in this call: never stored, logged or returned.
-      const webhookSecret =
-        randomBytes(WEBHOOK_SECRET_BYTES).toString('base64url');
-      agent.linkAssistant(await this.assistants.create(agent, webhookSecret));
+      agent.linkAssistant(await this.assistants.create(agent, newSecret()));
     } else {
       await this.assistants.update(agent.vapiAssistantId, agent);
     }
@@ -40,4 +37,15 @@ export class AssistantService {
     );
     agent.markSynced();
   }
+
+  // Vapi sends the new secret from the next webhook on. The engine has to
+  // know it by then; its grace period only covers the old one.
+  async rotateSecret(assistantId: string): Promise<void> {
+    await this.assistants.rotateSecret(assistantId, newSecret());
+  }
+}
+
+// Lives only in the call that makes it: never stored, logged or returned.
+function newSecret(): string {
+  return randomBytes(WEBHOOK_SECRET_BYTES).toString('base64url');
 }

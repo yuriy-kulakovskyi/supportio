@@ -81,6 +81,19 @@ describe('AgentEntity', () => {
       expect(agent.updatedAt).toBe(NOW);
     });
 
+    it('moves updatedAt when its secret is rotated, and nothing else', () => {
+      const agent = create();
+      agent.linkAssistant('asst_1');
+      agent.markSynced();
+      const later = new Date('2026-12-08T10:00:00Z');
+
+      agent.secretRotated(later);
+
+      expect(agent.updatedAt).toBe(later);
+      expect(agent.createdAt).toBe(NOW);
+      expect(agent.syncStatus).toBe('synced');
+    });
+
     it('can be marked failed and keeps its assistant', () => {
       const agent = create();
       agent.linkAssistant('asst_1');

@@ -25,6 +25,13 @@ export class AgentNotLiveError extends UpstreamUnavailableError {
   }
 }
 
+// There is no assistant to give a new secret to until the first sync.
+export class AgentNotSyncedError extends ConflictError {
+  constructor() {
+    super('Agent is not live yet: sync it first.');
+  }
+}
+
 // One agent per number: move or delete the agent that has it first.
 export class PhoneNumberTakenError extends ConflictError {
   constructor() {

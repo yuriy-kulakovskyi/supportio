@@ -8,6 +8,8 @@ import { AssistantService } from '@modules/agent/application/services/assistant.
 import { CreateAgentUseCase } from '@modules/agent/application/usecases/create-agent.usecase';
 import { GetAgentUseCase } from '@modules/agent/application/usecases/get-agent.usecase';
 import { ListAgentsUseCase } from '@modules/agent/application/usecases/list-agents.usecase';
+import { RotateAgentSecretUseCase } from '@modules/agent/application/usecases/rotate-agent-secret.usecase';
+import { SyncAgentUseCase } from '@modules/agent/application/usecases/sync-agent.usecase';
 import { UpdateAgentUseCase } from '@modules/agent/application/usecases/update-agent.usecase';
 import { AgentController } from '@modules/agent/controllers/agent.controller';
 import { DrizzleAgentRepository } from '@modules/agent/infrastructure/db/repositories/drizzle-agent.repository';
@@ -42,6 +44,8 @@ import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
     GetAgentUseCase,
     ListAgentsUseCase,
     UpdateAgentUseCase,
+    SyncAgentUseCase,
+    RotateAgentSecretUseCase,
   ],
 })
 export class AgentModule {}

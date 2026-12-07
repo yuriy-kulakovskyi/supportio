@@ -97,6 +97,12 @@ export class AgentEntity {
     this.status = 'failed';
   }
 
+  // A new secret is a change the engine must take, so updatedAt moves:
+  // otherwise its stale check would drop the snapshot that carries it.
+  public secretRotated(now: Date): void {
+    this.updateDate = now;
+  }
+
   public get phoneNumberId(): string {
     return this.assignedPhoneNumberId;
   }

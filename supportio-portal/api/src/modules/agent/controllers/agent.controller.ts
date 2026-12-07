@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -23,6 +24,8 @@ import {
 import { CreateAgentUseCase } from '@modules/agent/application/usecases/create-agent.usecase';
 import { GetAgentUseCase } from '@modules/agent/application/usecases/get-agent.usecase';
 import { ListAgentsUseCase } from '@modules/agent/application/usecases/list-agents.usecase';
+import { RotateAgentSecretUseCase } from '@modules/agent/application/usecases/rotate-agent-secret.usecase';
+import { SyncAgentUseCase } from '@modules/agent/application/usecases/sync-agent.usecase';
 import { UpdateAgentUseCase } from '@modules/agent/application/usecases/update-agent.usecase';
 import { BusinessId } from '@presentation/decorators/business-id.decorator';
 import { AuthGuard } from '@presentation/guards/auth.guard';
@@ -38,6 +41,8 @@ export class AgentController {
     private readonly getAgentUseCase: GetAgentUseCase,
     private readonly listAgentsUseCase: ListAgentsUseCase,
     private readonly updateAgentUseCase: UpdateAgentUseCase,
+    private readonly syncAgentUseCase: SyncAgentUseCase,
+    private readonly rotateAgentSecretUseCase: RotateAgentSecretUseCase,
   ) {}
 
   @Post()
@@ -77,6 +82,29 @@ export class AgentController {
       businessId,
       agentId,
       changes: body,
+    });
+    return toAgentDto(agent);
+  }
+
+  @Post(':id/sync')
+  @HttpCode(200)
+  async syncAgent(
+    @BusinessId() businessId: string,
+    @Param('id') agentId: string,
+  ): Promise<AgentDto> {
+    const agent = await this.syncAgentUseCase.execute({ businessId, agentId });
+    return toAgentDto(agent);
+  }
+
+  @Post(':id/rotate-secret')
+  @HttpCode(200)
+  async rotateSecret(
+    @BusinessId() businessId: string,
+    @Param('id') agentId: string,
+  ): Promise<AgentDto> {
+    const agent = await this.rotateAgentSecretUseCase.execute({
+      businessId,
+      agentId,
     });
     return toAgentDto(agent);
   }
