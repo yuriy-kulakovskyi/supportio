@@ -34,6 +34,10 @@ export class InMemoryOutboxRepository extends OutboxRepository {
     return Promise.resolve();
   }
 
+  findStatus(id: string): Promise<OutboxState['status'] | null> {
+    return Promise.resolve(this.state.get(id)?.status ?? null);
+  }
+
   claimBatch(limit: number, now: Date): Promise<OutboxMessageEntity[]> {
     const due = this.rows
       .filter((message) => {

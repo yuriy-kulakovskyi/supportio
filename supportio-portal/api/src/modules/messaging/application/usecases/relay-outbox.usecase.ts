@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { LocalMessageRegistry } from '@modules/messaging/application/services/local-message.registry';
 import { OutboxService } from '@modules/messaging/application/services/outbox.service';
 import { QueueService } from '@modules/messaging/application/services/queue.service';
 import {
@@ -11,7 +12,8 @@ import {
 } from '@modules/messaging/domain/constants/messaging.constants';
 import { OutboxMessageEntity } from '@modules/messaging/domain/entities/outbox-message.entity';
 
-// Sends what the outbox holds. At least once: a relay that dies between the
+// Sends what the outbox holds to the call engine, or runs it here when a
+// module registered a local handler for its type. At least once: a relay that dies between the
 // send and the mark sends that message again after its lease, with the same
 // event_id, and the engine drops the duplicate.
 @Injectable()
@@ -19,6 +21,7 @@ export class RelayOutboxUseCase {
   constructor(
     private readonly outbox: OutboxService,
     private readonly queue: QueueService,
+    private readonly local: LocalMessageRegistry,
   ) {}
 
   // Returns how many messages it took, so the caller can run again at once
@@ -34,7 +37,9 @@ export class RelayOutboxUseCase {
   // One message's failure is recorded on it and never stops the others.
   private async relay(message: OutboxMessageEntity, now: Date): Promise<void> {
     try {
-      await this.queue.send(message.toEnvelope());
+      const envelope = message.toEnvelope();
+      const local = this.local.handlerFor(message.type);
+      await (local ? local(envelope) : this.queue.send(envelope));
     } catch (error) {
       const attempts = message.attempts + 1;
       const reason = describe(error);

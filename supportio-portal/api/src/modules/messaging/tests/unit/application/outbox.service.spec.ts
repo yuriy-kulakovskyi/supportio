@@ -90,4 +90,25 @@ describe('OutboxService', () => {
 
     expect(message.payload).toEqual({ name: 'Front desk' });
   });
+
+  it('can hold a message back until a later time', async () => {
+    const later = new Date('2026-12-07T10:01:00Z');
+
+    const message = await service.enqueue(
+      { type: 't', payload: {}, availableAt: later },
+      NOW,
+    );
+
+    expect(message.availableAt).toBe(later);
+    expect(message.createdAt).toBe(NOW);
+  });
+
+  it('tells whether a message has been sent', async () => {
+    const message = await service.enqueue({ type: 't', payload: {} }, NOW);
+
+    await expect(service.isSent(message.id)).resolves.toBe(false);
+    await outbox.markSent(message.id, NOW);
+    await expect(service.isSent(message.id)).resolves.toBe(true);
+    await expect(service.isSent('unknown')).resolves.toBe(false);
+  });
 });

@@ -19,6 +19,8 @@ export interface NewOutboxMessage {
   // Merged into the payload only when the message is sent. Kept apart so
   // that what stays in the table never holds a secret.
   secrets?: Record<string, string>;
+  // When the first attempt may run; now when absent.
+  availableAt?: Date;
 }
 
 // A message to the call engine, waiting in the outbox until the relay sends it.
@@ -63,7 +65,7 @@ export class OutboxMessageEntity {
       now,
       'pending',
       0,
-      now,
+      data.availableAt ?? now,
       null,
       null,
       null,

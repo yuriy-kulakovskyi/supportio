@@ -26,6 +26,11 @@ export class OutboxService {
     return queued;
   }
 
+  // Whether the message has left the outbox, so a later step can wait for it.
+  async isSent(id: string): Promise<boolean> {
+    return (await this.outbox.findStatus(id)) === 'sent';
+  }
+
   claimBatch(limit: number, now: Date): Promise<OutboxMessageEntity[]> {
     return this.outbox.claimBatch(limit, now);
   }

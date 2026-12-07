@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 
 import { db } from '@drizzle/index';
 import { requireEnv } from '@infrastructure/config/require-env';
+import { LocalMessageRegistry } from '@modules/messaging/application/services/local-message.registry';
 import { OutboxService } from '@modules/messaging/application/services/outbox.service';
 import { QueueService } from '@modules/messaging/application/services/queue.service';
 import { RelayOutboxUseCase } from '@modules/messaging/application/usecases/relay-outbox.usecase';
@@ -35,6 +36,7 @@ const relayEnabled = () => process.env.OUTBOX_RELAY_ENABLED === 'true';
     },
     OutboxService,
     QueueService,
+    LocalMessageRegistry,
     RelayOutboxUseCase,
     {
       provide: OutboxRelayScheduler,
@@ -43,8 +45,9 @@ const relayEnabled = () => process.env.OUTBOX_RELAY_ENABLED === 'true';
         new OutboxRelayScheduler(relay, relayEnabled()),
     },
   ],
-  // Modules that enqueue import this module and use the service.
-  exports: [OutboxService],
+  // Modules that enqueue import this module and use the service; those with
+  // local message types register their handlers in the registry.
+  exports: [OutboxService, LocalMessageRegistry],
 })
 export class MessagingModule {}
 

@@ -42,6 +42,15 @@ export class DrizzleOutboxRepository extends OutboxRepository {
     });
   }
 
+  async findStatus(id: string): Promise<OutboxStatus | null> {
+    const [row] = await currentDb(this.db)
+      .select({ status: outboxMessages.status })
+      .from(outboxMessages)
+      .where(eq(outboxMessages.id, id))
+      .limit(1);
+    return row ? toStatus(row.status) : null;
+  }
+
   // One statement: SKIP LOCKED lets two relays poll at once without taking
   // the same rows, and the lease frees a dead relay's rows by itself.
   async claimBatch(limit: number, now: Date): Promise<OutboxMessageEntity[]> {

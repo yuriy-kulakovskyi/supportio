@@ -1,9 +1,13 @@
+import { OutboxStatus } from '@modules/messaging/domain/constants/messaging.constants';
 import { OutboxMessageEntity } from '@modules/messaging/domain/entities/outbox-message.entity';
 
 export abstract class OutboxRepository {
   // Only inside an open transaction: the message must commit or roll back
   // with the change that caused it.
   abstract add(message: OutboxMessageEntity): Promise<void>;
+
+  // Null for an unknown id.
+  abstract findStatus(id: string): Promise<OutboxStatus | null>;
 
   // Pending messages that are due and not held by another relay, oldest
   // first, held until `now` plus the lease. Never the same row to two relays.

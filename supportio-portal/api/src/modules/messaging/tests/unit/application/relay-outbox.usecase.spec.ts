@@ -1,3 +1,4 @@
+import { LocalMessageRegistry } from '@modules/messaging/application/services/local-message.registry';
 import { OutboxService } from '@modules/messaging/application/services/outbox.service';
 import { QueueService } from '@modules/messaging/application/services/queue.service';
 import { RelayOutboxUseCase } from '@modules/messaging/application/usecases/relay-outbox.usecase';
@@ -27,6 +28,7 @@ describe('RelayOutboxUseCase', () => {
   let outbox: InMemoryOutboxRepository;
   let queue: FakeQueue;
   let service: OutboxService;
+  let local: LocalMessageRegistry;
   let relay: RelayOutboxUseCase;
 
   const enqueue = (type = 'agent.upserted', secrets?: Record<string, string>) =>
@@ -39,7 +41,8 @@ describe('RelayOutboxUseCase', () => {
     outbox = new InMemoryOutboxRepository();
     queue = new FakeQueue();
     service = new OutboxService(outbox);
-    relay = new RelayOutboxUseCase(service, new QueueService(queue));
+    local = new LocalMessageRegistry();
+    relay = new RelayOutboxUseCase(service, new QueueService(queue), local);
   });
 
   it('sends a message once, with the Phase 3 envelope and its secrets merged in', async () => {
@@ -154,5 +157,79 @@ describe('RelayOutboxUseCase', () => {
     await relay.execute(NOW);
 
     expect(outbox.stateOf(message.id).lastError).toHaveLength(500);
+  });
+
+  describe('local messages', () => {
+    it('runs a registered type here, with its secrets, and never sends it', async () => {
+      const handled: Envelope[] = [];
+      local.register('agent.secret-switch', (envelope) => {
+        handled.push(envelope);
+        return Promise.resolve();
+      });
+      const message = await service.enqueue(
+        {
+          type: 'agent.secret-switch',
+          payload: { agent_id: 'agent_1' },
+          secrets: { webhook_secret: 'raw-secret' },
+        },
+        NOW,
+      );
+
+      await relay.execute(NOW);
+
+      expect(queue.sent).toEqual([]);
+      expect(handled.map((envelope) => envelope.payload)).toEqual([
+        { agent_id: 'agent_1', webhook_secret: 'raw-secret' },
+      ]);
+      expect(outbox.stateOf(message.id)).toMatchObject({
+        status: 'sent',
+        secrets: null,
+      });
+    });
+
+    it('retries a handler that throws, keeping its secrets', async () => {
+      let ready = false;
+      local.register('agent.secret-switch', () =>
+        ready ? Promise.resolve() : Promise.reject(new Error('not yet')),
+      );
+      const message = await service.enqueue(
+        {
+          type: 'agent.secret-switch',
+          payload: {},
+          secrets: { webhook_secret: 's' },
+        },
+        NOW,
+      );
+
+      await relay.execute(NOW);
+      expect(outbox.stateOf(message.id)).toMatchObject({
+        status: 'pending',
+        lastError: 'not yet',
+        secrets: { webhook_secret: 's' },
+      });
+
+      ready = true;
+      await relay.execute(at(5_000));
+      expect(outbox.stateOf(message.id).status).toBe('sent');
+    });
+
+    it('waits until a delayed message is due', async () => {
+      local.register('agent.secret-switch', () => Promise.resolve());
+      await service.enqueue(
+        { type: 'agent.secret-switch', payload: {}, availableAt: at(60_000) },
+        NOW,
+      );
+
+      await expect(relay.execute(at(59_999))).resolves.toBe(0);
+      await expect(relay.execute(at(60_000))).resolves.toBe(1);
+    });
+
+    it('refuses two handlers for one type', () => {
+      local.register('agent.secret-switch', () => Promise.resolve());
+
+      expect(() =>
+        local.register('agent.secret-switch', () => Promise.resolve()),
+      ).toThrow('already registered');
+    });
   });
 });
