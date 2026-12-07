@@ -1,7 +1,10 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
+  integer,
   pgTable,
+  text,
   timestamp,
   uniqueIndex,
   uuid,
@@ -36,5 +39,34 @@ export const phoneNumbers = pgTable(
       .on(table.number)
       .where(sql`${table.releasedAt} IS NULL`),
     index('phone_number_business_idx').on(table.businessId),
+  ],
+);
+
+export const agents = pgTable(
+  'agent',
+  {
+    id: uuid().primaryKey(),
+    businessId: varchar({ length: 64 })
+      .notNull()
+      .references(() => businessAccounts.id),
+    phoneNumberId: uuid()
+      .notNull()
+      .references(() => phoneNumbers.id),
+    name: varchar({ length: 255 }).notNull(),
+    description: text(),
+    systemPrompt: text().notNull(),
+    greeting: text(),
+    voice: varchar({ length: 128 }).notNull(),
+    language: varchar({ length: 16 }).notNull(),
+    maxCallDuration: integer().notNull(),
+    isActive: boolean().notNull(),
+    vapiAssistantId: varchar({ length: 64 }).unique(),
+    syncStatus: varchar({ length: 16 }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('agent_phone_number_idx').on(table.phoneNumberId),
+    index('agent_business_idx').on(table.businessId),
   ],
 );
