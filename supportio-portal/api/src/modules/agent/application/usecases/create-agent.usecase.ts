@@ -7,7 +7,10 @@ import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
 import { PhoneNumberTakenError } from '@modules/agent/domain/errors/agent.errors';
 import { NewAgent } from '@modules/agent/domain/interfaces/agent.interface';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
-import { PhoneNumberNotFoundError } from '@modules/phone_number/domain/errors/phone-number.errors';
+import {
+  PhoneNumberBusyError,
+  PhoneNumberNotFoundError,
+} from '@modules/phone_number/domain/errors/phone-number.errors';
 
 export type CreateAgentCommand = Omit<NewAgent, 'id'>;
 
@@ -27,11 +30,30 @@ export class CreateAgentUseCase {
     );
     if (!phoneNumber) throw new PhoneNumberNotFoundError();
 
-    const agent = AgentEntity.create(
-      { ...command, id: randomUUID() },
-      new Date(),
-    );
-    if (!(await this.agents.save(agent))) throw new PhoneNumberTakenError();
-    return agent;
+    // The number's lock keeps a release from running between the check and
+    // the save, which would leave the agent on a number nobody holds.
+    const lock = await this.phoneNumbers.tryLock(phoneNumber.number);
+    if (!lock) throw new PhoneNumberBusyError();
+
+    try {
+      // Looked up again under the lock: a release may have just finished.
+      if (
+        !(await this.phoneNumbers.findActiveById(
+          phoneNumber.id,
+          command.businessId,
+        ))
+      ) {
+        throw new PhoneNumberNotFoundError();
+      }
+
+      const agent = AgentEntity.create(
+        { ...command, id: randomUUID() },
+        new Date(),
+      );
+      if (!(await this.agents.save(agent))) throw new PhoneNumberTakenError();
+      return agent;
+    } finally {
+      await lock.release();
+    }
   }
 }

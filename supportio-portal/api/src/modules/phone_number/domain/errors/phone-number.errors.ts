@@ -32,6 +32,14 @@ export class PhoneNumberUnavailableError extends ConflictError {
   }
 }
 
+// Another change to the same number (a rent, a release, an agent placed on it)
+// is running; the client can simply try again.
+export class PhoneNumberBusyError extends ConflictError {
+  constructor() {
+    super('Phone number is being changed right now. Try again.');
+  }
+}
+
 // Releasing it would leave the agent answering a number nobody holds.
 export class PhoneNumberHasAgentError extends ConflictError {
   constructor() {

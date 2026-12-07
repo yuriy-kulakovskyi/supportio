@@ -10,7 +10,10 @@ import {
 import { InMemoryAgentRepository } from '@modules/agent/tests/fakes/in-memory-agent.repository';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
-import { PhoneNumberNotFoundError } from '@modules/phone_number/domain/errors/phone-number.errors';
+import {
+  PhoneNumberBusyError,
+  PhoneNumberNotFoundError,
+} from '@modules/phone_number/domain/errors/phone-number.errors';
 import { InMemoryPhoneNumberRepository } from '@modules/phone_number/tests/fakes/in-memory-phone-number.repository';
 
 const NOW = new Date('2026-12-07T10:00:00Z');
@@ -86,6 +89,21 @@ describe('CreateAgentUseCase', () => {
       PhoneNumberTakenError,
     );
     expect(agents.rows.size).toBe(1);
+    // Released on failure too, so the number never stays locked.
+    expect(phoneNumbers.locked.size).toBe(0);
+  });
+
+  it('refuses while the number is being changed, and stores nothing', async () => {
+    phoneNumbers.locked.add('+14155550001');
+
+    await expect(create()).rejects.toThrow(PhoneNumberBusyError);
+    expect(agents.rows.size).toBe(0);
+  });
+
+  it('releases the number’s lock after a create', async () => {
+    await create();
+
+    expect(phoneNumbers.locked.size).toBe(0);
   });
 
   it('answers 404 for another business’s number', async () => {

@@ -4,6 +4,7 @@ import { VoiceService } from '@modules/phone_number/application/services/voice.s
 import { ReleasePhoneNumberUseCase } from '@modules/phone_number/application/usecases/release-phone-number.usecase';
 import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
 import {
+  PhoneNumberBusyError,
   PhoneNumberHasAgentError,
   PhoneNumberNotFoundError,
 } from '@modules/phone_number/domain/errors/phone-number.errors';
@@ -76,6 +77,25 @@ describe('ReleasePhoneNumberUseCase', () => {
     expect(voice.removed).toEqual([]);
     expect(telephony.released).toEqual([]);
     expect(stored()?.releasedAt).toBeNull();
+  });
+
+  it('answers 409 while the number is being changed, and touches nothing', async () => {
+    phoneNumbers.locked.add('+14155550123');
+
+    await expect(release()).rejects.toThrow(PhoneNumberBusyError);
+    expect(voice.removed).toEqual([]);
+    expect(telephony.released).toEqual([]);
+    expect(stored()?.releasedAt).toBeNull();
+  });
+
+  it('releases the lock after a release, and after a failed one', async () => {
+    voice.failRemove = true;
+    await expect(release()).rejects.toThrow(UpstreamUnavailableError);
+    expect(phoneNumbers.locked.size).toBe(0);
+
+    voice.failRemove = false;
+    await release();
+    expect(phoneNumbers.locked.size).toBe(0);
   });
 
   it('answers 409 for a number with an agent and touches nothing', async () => {

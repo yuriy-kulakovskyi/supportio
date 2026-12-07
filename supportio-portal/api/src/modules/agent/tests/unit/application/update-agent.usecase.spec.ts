@@ -10,7 +10,10 @@ import { AgentChanges } from '@modules/agent/domain/interfaces/agent.interface';
 import { InMemoryAgentRepository } from '@modules/agent/tests/fakes/in-memory-agent.repository';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { PhoneNumberEntity } from '@modules/phone_number/domain/entities/phone-number.entity';
-import { PhoneNumberNotFoundError } from '@modules/phone_number/domain/errors/phone-number.errors';
+import {
+  PhoneNumberBusyError,
+  PhoneNumberNotFoundError,
+} from '@modules/phone_number/domain/errors/phone-number.errors';
 import { InMemoryPhoneNumberRepository } from '@modules/phone_number/tests/fakes/in-memory-phone-number.repository';
 
 const CREATED_AT = new Date('2026-12-07T10:00:00Z');
@@ -105,6 +108,33 @@ describe('UpdateAgentUseCase', () => {
       PhoneNumberTakenError,
     );
     expect(agents.rows.get('agent_2')?.phoneNumberId).toBe('pn_2');
+    expect(phoneNumbers.locked.size).toBe(0);
+  });
+
+  it('refuses a move while the target number is being changed', async () => {
+    await rent('pn_2', '+14155550002');
+    phoneNumbers.locked.add('+14155550002');
+
+    await expect(update({ phoneNumberId: 'pn_2' })).rejects.toThrow(
+      PhoneNumberBusyError,
+    );
+    expect(agents.rows.get('agent_1')?.phoneNumberId).toBe('pn_1');
+  });
+
+  it('releases the target’s lock after a move', async () => {
+    await rent('pn_2', '+14155550002');
+
+    await update({ phoneNumberId: 'pn_2' });
+
+    expect(phoneNumbers.locked.size).toBe(0);
+  });
+
+  it('needs no lock when the number stays the same', async () => {
+    phoneNumbers.locked.add('+14155550001');
+
+    const agent = await update({ name: 'Reception' });
+
+    expect(agent.persona.name).toBe('Reception');
   });
 
   it.each([
