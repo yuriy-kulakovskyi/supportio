@@ -10,7 +10,9 @@ import { GetAgentUseCase } from '@modules/agent/application/usecases/get-agent.u
 import { ListAgentsUseCase } from '@modules/agent/application/usecases/list-agents.usecase';
 import { RotateAgentSecretUseCase } from '@modules/agent/application/usecases/rotate-agent-secret.usecase';
 import { SyncAgentUseCase } from '@modules/agent/application/usecases/sync-agent.usecase';
+import { SwitchAgentSecretUseCase } from '@modules/agent/application/usecases/switch-agent-secret.usecase';
 import { UpdateAgentUseCase } from '@modules/agent/application/usecases/update-agent.usecase';
+import { AgentSecretSwitchHandler } from '@modules/agent/controllers/agent-secret-switch.handler';
 import { AgentController } from '@modules/agent/controllers/agent.controller';
 import { DrizzleAgentRepository } from '@modules/agent/infrastructure/db/repositories/drizzle-agent.repository';
 import { AgentRepository } from '@modules/agent/infrastructure/repositories/agent.repository';
@@ -48,6 +50,8 @@ import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
     UpdateAgentUseCase,
     SyncAgentUseCase,
     RotateAgentSecretUseCase,
+    SwitchAgentSecretUseCase,
+    AgentSecretSwitchHandler,
   ],
 })
 export class AgentModule {}

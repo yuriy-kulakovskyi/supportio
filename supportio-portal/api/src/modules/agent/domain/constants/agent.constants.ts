@@ -36,3 +36,8 @@ export type SyncStatus = (typeof SYNC_STATUSES)[number];
 export const LLM_PROVIDER = 'groq';
 export const LLM_MODEL = 'openai/gpt-oss-120b';
 export const LLM_TEMPERATURE = 0.7;
+
+// How long after a rotation Vapi switches to the new secret: time for the
+// relay and EventBridge to bring it to the engine first. The engine keeps
+// the old secret valid for an hour, so a late switch is safe.
+export const SECRET_SWITCH_DELAY_MS = 60_000;

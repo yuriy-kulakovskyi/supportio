@@ -43,10 +43,19 @@ export class AssistantService {
     return webhookSecret;
   }
 
-  // Vapi sends the new secret from the next webhook on. The engine has to
-  // know it by then; its grace period only covers the old one.
-  async rotateSecret(assistantId: string): Promise<void> {
-    await this.assistants.rotateSecret(assistantId, newSecret());
+  // A fresh secret for a rotation. The caller hands it to the engine first
+  // and switches Vapi to it later (see rotateSecret).
+  newWebhookSecret(): string {
+    return newSecret();
+  }
+
+  // Vapi sends the new secret from the next webhook on, so the engine must
+  // already have it: its grace period only covers the old one.
+  async rotateSecret(
+    assistantId: string,
+    webhookSecret: string,
+  ): Promise<void> {
+    await this.assistants.rotateSecret(assistantId, webhookSecret);
   }
 }
 
