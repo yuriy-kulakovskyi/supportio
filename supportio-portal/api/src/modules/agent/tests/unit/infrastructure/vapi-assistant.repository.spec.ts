@@ -1,0 +1,192 @@
+import { HttpService } from '@nestjs/axios';
+import { Logger } from '@nestjs/common';
+import { AxiosError, AxiosResponse } from 'axios';
+import { of, throwError } from 'rxjs';
+
+import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
+import { ENGINE_TOOLS } from '@modules/agent/infrastructure/vapi/engine-tools';
+import { VapiAssistantRepository } from '@modules/agent/infrastructure/vapi/vapi-assistant.repository';
+import { UpstreamUnavailableError } from '@shared/errors/upstream.error';
+
+const ENGINE_URL = 'https://engine.test/vapi/webhook';
+const AUTH = { headers: { Authorization: 'Bearer vapi-key' } };
+
+const failure = (status?: number, message?: unknown): AxiosError =>
+  new AxiosError(
+    'request failed',
+    undefined,
+    undefined,
+    undefined,
+    status === undefined
+      ? undefined
+      : ({ status, data: { message }, headers: {} } as AxiosResponse),
+  );
+
+const agent = (greeting: string | null = 'Hi, Acme here.') =>
+  AgentEntity.create(
+    {
+      id: 'agent_1',
+      businessId: 'usr_1',
+      phoneNumberId: 'pn_1',
+      name: 'Front desk',
+      systemPrompt: 'You answer calls for Acme.',
+      description: 'Bookings for Acme',
+      greeting,
+      voice: 'vapi:Lily',
+      language: 'uk',
+      maxCallDuration: 300,
+    },
+    new Date('2026-12-07T10:00:00Z'),
+  );
+
+const SETTINGS = {
+  name: 'Front desk',
+  firstMessage: 'Hi, Acme here.',
+  firstMessageMode: 'assistant-speaks-first',
+  model: {
+    provider: 'groq',
+    model: 'llama-3.3-70b-versatile',
+    temperature: 0.7,
+    messages: [{ role: 'system', content: 'You answer calls for Acme.' }],
+    tools: ENGINE_TOOLS,
+  },
+  voice: { provider: 'vapi', voiceId: 'Lily' },
+  transcriber: { provider: 'deepgram', model: 'nova-2', language: 'uk' },
+  maxDurationSeconds: 300,
+  serverMessages: ['tool-calls', 'end-of-call-report'],
+};
+
+describe('VapiAssistantRepository', () => {
+  let post: jest.Mock;
+  let patch: jest.Mock;
+  let repository: VapiAssistantRepository;
+
+  beforeEach(() => {
+    post = jest.fn();
+    patch = jest.fn().mockReturnValue(of({ data: {} }));
+    repository = new VapiAssistantRepository(
+      { post, patch } as unknown as HttpService,
+      'vapi-key',
+      ENGINE_URL,
+    );
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('creates the assistant with the settings, the engine tools and the secret', async () => {
+    post.mockReturnValue(of({ data: { id: 'asst_1' } }));
+
+    await expect(repository.create(agent(), 'secret-1')).resolves.toBe(
+      'asst_1',
+    );
+    expect(post).toHaveBeenCalledWith(
+      'https://api.vapi.ai/assistant',
+      {
+        ...SETTINGS,
+        server: {
+          url: ENGINE_URL,
+          headers: { 'X-Vapi-Secret': 'secret-1' },
+        },
+      },
+      AUTH,
+    );
+  });
+
+  it('lets the model open the call when there is no greeting', async () => {
+    post.mockReturnValue(of({ data: { id: 'asst_1' } }));
+
+    await repository.create(agent(null), 'secret-1');
+
+    const [, body] = post.mock.calls[0] as [string, Record<string, unknown>];
+    expect(body.firstMessage).toBeUndefined();
+    expect(body.firstMessageMode).toBe(
+      'assistant-speaks-first-with-model-generated-message',
+    );
+  });
+
+  it('never sends the description to Vapi', async () => {
+    post.mockReturnValue(of({ data: { id: 'asst_1' } }));
+
+    await repository.create(agent(), 'secret-1');
+
+    expect(JSON.stringify(post.mock.calls[0])).not.toContain(
+      'Bookings for Acme',
+    );
+  });
+
+  it('updates the settings without touching the secret', async () => {
+    await repository.update('asst_1', agent());
+
+    expect(patch).toHaveBeenCalledWith(
+      'https://api.vapi.ai/assistant/asst_1',
+      SETTINGS,
+      AUTH,
+    );
+  });
+
+  it('rotates the secret on the server only', async () => {
+    await repository.rotateSecret('asst_1', 'secret-2');
+
+    expect(patch).toHaveBeenCalledWith(
+      'https://api.vapi.ai/assistant/asst_1',
+      {
+        server: {
+          url: ENGINE_URL,
+          headers: { 'X-Vapi-Secret': 'secret-2' },
+        },
+      },
+      AUTH,
+    );
+  });
+
+  it.each([
+    ['attaches', 'asst_1'],
+    ['detaches', null],
+  ])('%s the number', async (_case, assistantId) => {
+    await repository.attachNumber('vapi_pn_1', assistantId);
+
+    expect(patch).toHaveBeenCalledWith(
+      'https://api.vapi.ai/phone-number/vapi_pn_1',
+      { assistantId },
+      AUTH,
+    );
+  });
+
+  it.each([undefined, 400, 503])(
+    'reports Vapi as unavailable when a create fails with %p',
+    async (status) => {
+      post.mockReturnValue(throwError(() => failure(status)));
+
+      await expect(repository.create(agent(), 'secret-1')).rejects.toThrow(
+        UpstreamUnavailableError,
+      );
+    },
+  );
+
+  it('logs what Vapi rejected, but never the secret or the prompt', async () => {
+    const logged = jest.spyOn(Logger.prototype, 'error');
+    post.mockReturnValue(
+      throwError(() => failure(400, ['voice.voiceId must be valid'])),
+    );
+
+    await expect(repository.create(agent(), 'secret-1')).rejects.toThrow(
+      UpstreamUnavailableError,
+    );
+
+    const line = String(logged.mock.calls[0]?.[0]);
+    expect(line).toContain('voice.voiceId must be valid');
+    expect(line).not.toContain('secret-1');
+    expect(line).not.toContain('You answer calls for Acme.');
+  });
+
+  it('reports Vapi as unavailable when a patch fails', async () => {
+    patch.mockReturnValue(throwError(() => failure(503)));
+
+    await expect(repository.update('asst_1', agent())).rejects.toThrow(
+      UpstreamUnavailableError,
+    );
+  });
+});

@@ -2,6 +2,7 @@ import { HttpModule, HttpService } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 
 import { db } from '@drizzle/index';
+import { requireEnv } from '@infrastructure/config/require-env';
 import { BusinessModule } from '@modules/business/business.module';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import { TelephonyService } from '@modules/phone_number/application/services/telephony.service';
@@ -17,13 +18,6 @@ import { TelephonyRepository } from '@modules/phone_number/infrastructure/reposi
 import { VoiceRepository } from '@modules/phone_number/infrastructure/repositories/voice.repository';
 import { TwilioTelephonyRepository } from '@modules/phone_number/infrastructure/twilio/twilio-telephony.repository';
 import { VapiVoiceRepository } from '@modules/phone_number/infrastructure/vapi/vapi-voice.repository';
-
-// Fails at boot, so missing credentials never surface later as 502s.
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is not configured`);
-  return value;
-}
 
 @Module({
   // HttpModule backs the AuthGuard and the Twilio and Vapi adapters;
