@@ -6,3 +6,11 @@ export interface NewCallerProfile {
   name: string | null;
   calledAt: Date;
 }
+
+// One stored call, as the call module hands it over. A hidden number is null.
+export interface RecordedCall {
+  businessId: string;
+  phoneNumber: string | null;
+  name: string | null;
+  calledAt: Date;
+}
