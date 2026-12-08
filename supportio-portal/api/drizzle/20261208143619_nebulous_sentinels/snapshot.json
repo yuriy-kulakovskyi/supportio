@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a1105ae5-aed3-4c36-8425-08c1832b9837",
+  "prevIds": [
+    "3ffb88fe-9b33-45c8-b249-962a06e9470f"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "caller_profile",
+        "lastCallAt"
+      ],
+      "writes": [
+        "s|colprop|public.caller_profile.lastCallAt.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.caller_profile",
+        "n|sch|public",
+        "n|col|public.caller_profile.lastCallAt"
+      ],
+      "sqlHash": "6af29c379445b612"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"caller_profile\",\"lastCallAt\"]",
+      "set": {
+        "notNull": true
+      }
+    }
+  ]
+}

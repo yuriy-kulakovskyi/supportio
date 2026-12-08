@@ -157,7 +157,8 @@ export const callerProfiles = pgTable(
     phoneNumber: varchar({ length: 16 }).notNull(),
     name: varchar({ length: 255 }),
     callsCount: integer().notNull(),
-    lastCallAt: timestamp({ withTimezone: true }),
+    // A profile only exists because of a call, so there always is one.
+    lastCallAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
     deletedAt: timestamp({ withTimezone: true }),

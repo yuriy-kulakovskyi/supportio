@@ -2,6 +2,12 @@ import { DomainError, NotFoundError } from '@shared/errors/domain.error';
 
 export class InvalidCallerNameError extends DomainError {}
 
+export class InvalidCursorError extends DomainError {
+  constructor() {
+    super('Invalid cursor: use the nextCursor of the previous page.');
+  }
+}
+
 export class CallerProfileNotFoundError extends NotFoundError {
   constructor() {
     super('Caller profile not found.');

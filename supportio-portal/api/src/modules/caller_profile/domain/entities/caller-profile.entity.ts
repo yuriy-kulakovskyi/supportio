@@ -15,7 +15,7 @@ export class CallerProfileEntity {
     private phoneNumber: E164Number,
     private name: CallerName | null,
     private calls: number,
-    private lastCallDate: Date | null,
+    private lastCallDate: Date,
     public readonly createdAt: Date,
     private updateDate: Date,
     private deletionDate: Date | null,
@@ -47,7 +47,7 @@ export class CallerProfileEntity {
     return this.calls;
   }
 
-  public get lastCallAt(): Date | null {
+  public get lastCallAt(): Date {
     return this.lastCallDate;
   }
 
@@ -68,7 +68,7 @@ export class CallerProfileEntity {
   public recordCall(calledAt: Date, name: string | null, now: Date): void {
     this.assertLive();
     this.calls += 1;
-    if (!this.lastCallDate || calledAt > this.lastCallDate) {
+    if (calledAt > this.lastCallDate) {
       this.lastCallDate = calledAt;
     }
     this.name = toName(name) ?? this.name;

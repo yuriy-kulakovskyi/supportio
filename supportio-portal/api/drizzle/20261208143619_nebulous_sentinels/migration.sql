@@ -1,0 +1,1 @@
+ALTER TABLE "caller_profile" ALTER COLUMN "lastCallAt" SET NOT NULL;

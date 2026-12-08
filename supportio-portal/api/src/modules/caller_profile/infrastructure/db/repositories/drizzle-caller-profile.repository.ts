@@ -1,13 +1,19 @@
-import { and, eq, isNull, desc } from 'drizzle-orm';
-import { CallerProfileRepository } from '@modules/caller_profile/infrastructure/repositories/caller-profile.repository';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { and, desc, eq, ilike, isNull, like, lt, or, SQL } from 'drizzle-orm';
+
+import { callerProfiles } from '@drizzle/db/schema';
+import { currentDb } from '@drizzle/transaction';
+import { UUID_PATTERN } from '@modules/caller_profile/domain/constants/caller-profile.constants';
+import { CallerProfileEntity } from '@modules/caller_profile/domain/entities/caller-profile.entity';
+import { CallerProfilePageQuery } from '@modules/caller_profile/domain/interfaces/caller-profile.interface';
 import {
   toEntity,
   toRow,
 } from '@modules/caller_profile/infrastructure/db/mappers/caller-profile.mapper';
-import { CallerProfileEntity } from '@modules/caller_profile/domain/entities/caller-profile.entity';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { callerProfiles } from '@drizzle/db/schema';
-import { currentDb } from '@drizzle/transaction';
+import { CallerProfileRepository } from '@modules/caller_profile/infrastructure/repositories/caller-profile.repository';
+
+// The business's text is matched literally, not as a LIKE pattern.
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, '\\$&');
 
 export class DrizzleCallerProfileRepository extends CallerProfileRepository {
   constructor(private readonly db: NodePgDatabase) {
@@ -18,6 +24,10 @@ export class DrizzleCallerProfileRepository extends CallerProfileRepository {
     id: string,
     businessId: string,
   ): Promise<CallerProfileEntity | null> {
+    // An id from the URL that isn't a UUID would fail the query (500)
+    // instead of finding nothing (404).
+    if (!UUID_PATTERN.test(id)) return null;
+
     const [row] = await currentDb(this.db)
       .select()
       .from(callerProfiles)
@@ -32,17 +42,45 @@ export class DrizzleCallerProfileRepository extends CallerProfileRepository {
     return row ? toEntity(row) : null;
   }
 
-  async findByBusiness(businessId: string): Promise<CallerProfileEntity[]> {
+  async findPage(
+    query: CallerProfilePageQuery,
+  ): Promise<CallerProfileEntity[]> {
+    const conditions: (SQL | undefined)[] = [
+      eq(callerProfiles.businessId, query.businessId),
+      isNull(callerProfiles.deletedAt),
+    ];
+
+    if (query.search) {
+      const { text, numberDigits } = query.search;
+      conditions.push(
+        or(
+          ilike(callerProfiles.name, `%${escapeLike(text)}%`),
+          numberDigits
+            ? like(callerProfiles.phoneNumber, `%${numberDigits}`)
+            : undefined,
+        ),
+      );
+    }
+
+    if (query.after) {
+      const { lastCallAt, id } = query.after;
+      conditions.push(
+        or(
+          lt(callerProfiles.lastCallAt, lastCallAt),
+          and(
+            eq(callerProfiles.lastCallAt, lastCallAt),
+            lt(callerProfiles.id, id),
+          ),
+        ),
+      );
+    }
+
     const rows = await currentDb(this.db)
       .select()
       .from(callerProfiles)
-      .where(
-        and(
-          eq(callerProfiles.businessId, businessId),
-          isNull(callerProfiles.deletedAt),
-        ),
-      )
-      .orderBy(desc(callerProfiles.lastCallAt), desc(callerProfiles.id));
+      .where(and(...conditions))
+      .orderBy(desc(callerProfiles.lastCallAt), desc(callerProfiles.id))
+      .limit(query.limit);
     return rows.map(toEntity);
   }
 
