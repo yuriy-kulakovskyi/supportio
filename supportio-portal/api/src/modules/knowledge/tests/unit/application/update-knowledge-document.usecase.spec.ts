@@ -16,9 +16,25 @@ import { InMemoryKnowledgeDocumentRepository } from '@modules/knowledge/tests/fa
 const CREATED = new Date('2026-12-08T10:00:00Z');
 const NOW = new Date('2026-12-08T11:00:00Z');
 
+import { KNOWLEDGE_SNAPSHOT } from '@modules/knowledge/application/handlers/messages/knowledge-snapshot.message';
+import { KnowledgeSnapshotService } from '@modules/knowledge/application/services/knowledge-snapshot.service';
+import { InMemoryKnowledgeSnapshotRepository } from '@modules/knowledge/tests/fakes/in-memory-knowledge-snapshot.repository';
+import { OutboxService } from '@modules/messaging/application/services/outbox.service';
+import { InMemoryOutboxRepository } from '@modules/messaging/tests/fakes/in-memory-outbox.repository';
+import { TransactionRunner } from '@shared/transactions/transaction-runner';
+import { TransactionService } from '@shared/transactions/transaction.service';
+
+class PassThroughRunner extends TransactionRunner {
+  run<T>(work: () => Promise<T>): Promise<T> {
+    return work();
+  }
+}
+
 describe('UpdateKnowledgeDocumentUseCase', () => {
   let documents: InMemoryKnowledgeDocumentRepository;
   let useCase: UpdateKnowledgeDocumentUseCase;
+  let snapshots: InMemoryKnowledgeSnapshotRepository;
+  let outbox: InMemoryOutboxRepository;
 
   const add = async (id: string, content: string) => {
     const document = KnowledgeDocumentEntity.create(
@@ -41,9 +57,14 @@ describe('UpdateKnowledgeDocumentUseCase', () => {
   beforeEach(async () => {
     jest.useFakeTimers().setSystemTime(NOW);
     documents = new InMemoryKnowledgeDocumentRepository();
+    snapshots = new InMemoryKnowledgeSnapshotRepository();
+    outbox = new InMemoryOutboxRepository();
     useCase = new UpdateKnowledgeDocumentUseCase(
       new KnowledgeDocumentService(documents),
       new KnowledgeSizeService(documents),
+      new KnowledgeSnapshotService(snapshots),
+      new OutboxService(outbox),
+      new TransactionService(new PassThroughRunner()),
     );
     await add('doc_1', 'We open at 9.');
   });
@@ -63,6 +84,24 @@ describe('UpdateKnowledgeDocumentUseCase', () => {
     expect(updated.body.source).toBe('doc_1.md');
     expect(updated.createdAt).toEqual(CREATED);
     expect(updated.updatedAt).toEqual(NOW);
+  });
+
+  it('requests a snapshot with the change', async () => {
+    await useCase.execute({
+      businessId: 'usr_1',
+      documentId: 'doc_1',
+      changes: { title: 'Hours' },
+    });
+
+    const requested = outbox.rows.filter((m) => m.type === KNOWLEDGE_SNAPSHOT);
+    expect(requested).toHaveLength(1);
+    expect(requested[0].payload).toEqual({
+      business_id: 'usr_1',
+      requested_at: NOW.toISOString(),
+    });
+    // Waits, so the edits of a burst collapse into one snapshot.
+    expect(requested[0].availableAt).toEqual(new Date(NOW.getTime() + 5_000));
+    expect((await snapshots.find('usr_1'))?.requestedAt).toEqual(NOW);
   });
 
   it('clears the source with null', async () => {
@@ -136,6 +175,7 @@ describe('UpdateKnowledgeDocumentUseCase', () => {
       // The fake holds the same object the use case changed, so what matters
       // is that it never reached the store.
       expect(save).not.toHaveBeenCalled();
+      expect(outbox.rows).toHaveLength(0);
     });
 
     it('lets a business over it shrink a document', async () => {
