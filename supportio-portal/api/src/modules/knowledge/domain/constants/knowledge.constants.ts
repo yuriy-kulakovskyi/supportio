@@ -6,7 +6,7 @@ export const SOURCE_MAX_LENGTH = 255;
 export const DOCUMENT_MAX_BYTES = 2 * 1024 * 1024;
 
 // The engine refuses a snapshot over 20 MB of text, so the portal refuses the
-// edit that would make one: every document plus every resolved case.
+// edit that would make one: every live document's content.
 export const BUSINESS_KNOWLEDGE_MAX_BYTES = 20 * 1024 * 1024;
 
 // How long a snapshot waits after an edit, so a burst of edits sends one.

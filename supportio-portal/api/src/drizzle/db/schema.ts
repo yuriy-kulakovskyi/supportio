@@ -103,6 +103,19 @@ export const knowledgeDocuments = pgTable(
   ],
 );
 
+// One row per business: when its knowledge last changed, and how the last
+// snapshot to the call engine went.
+export const knowledgeSnapshots = pgTable('knowledge_snapshot', {
+  businessId: varchar({ length: 64 })
+    .primaryKey()
+    .references(() => businessAccounts.id),
+  // The latest edit's time; a snapshot message older than it is skipped.
+  requestedAt: timestamp({ withTimezone: true }).notNull(),
+  lastSnapshotAt: timestamp({ withTimezone: true }),
+  lastError: text(),
+  createdAt: timestamp({ withTimezone: true }).notNull(),
+});
+
 // Messages to the call engine, written in the same transaction as the change
 // that caused them and sent later by the relay, so a message leaves only for
 // a committed change and is never lost while SQS is down.
