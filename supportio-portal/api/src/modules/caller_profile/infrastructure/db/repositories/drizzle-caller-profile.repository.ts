@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, desc } from 'drizzle-orm';
 import { CallerProfileRepository } from '@modules/caller_profile/infrastructure/repositories/caller-profile.repository';
 import {
   toEntity,
@@ -41,8 +41,31 @@ export class DrizzleCallerProfileRepository extends CallerProfileRepository {
           eq(callerProfiles.businessId, businessId),
           isNull(callerProfiles.deletedAt),
         ),
-      );
+      )
+      .orderBy(desc(callerProfiles.lastCallAt), desc(callerProfiles.id));
     return rows.map(toEntity);
+  }
+
+  // Locks the row until the transaction ends, so two calls from the same
+  // caller handled at once are counted one after the other, never lost.
+  // At most one row: the partial unique index allows one live profile.
+  async findLiveByNumber(
+    phoneNumber: string,
+    businessId: string,
+  ): Promise<CallerProfileEntity | null> {
+    const [row] = await currentDb(this.db)
+      .select()
+      .from(callerProfiles)
+      .where(
+        and(
+          eq(callerProfiles.phoneNumber, phoneNumber),
+          eq(callerProfiles.businessId, businessId),
+          isNull(callerProfiles.deletedAt),
+        ),
+      )
+      .limit(1)
+      .for('update');
+    return row ? toEntity(row) : null;
   }
 
   async save(callerProfile: CallerProfileEntity): Promise<void> {
