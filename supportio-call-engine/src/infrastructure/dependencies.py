@@ -30,6 +30,7 @@ from src.application.services.agent_service import AgentService
 from src.application.services.call_history_service import CallHistoryService
 from src.application.services.call_routing_service import CallRoutingService
 from src.application.services.caller_profile_service import CallerProfileService
+from src.application.services.chunking_service import ChunkingService
 from src.application.services.embedding_service import EmbeddingService
 from src.application.services.event_service import EventService
 from src.application.services.knowledge_service import KnowledgeService
@@ -462,7 +463,10 @@ def build_resolve_agent_by_number(
 
 
 def build_ingest_knowledge(session: AsyncSession) -> IngestKnowledgeUseCase:
-    return IngestKnowledgeUseCase(_services(session).knowledge)
+    return IngestKnowledgeUseCase(
+        _services(session).knowledge,
+        ChunkingService(settings.knowledge_chunk_max_chars),
+    )
 
 
 def build_search_knowledge(session: AsyncSession) -> SearchKnowledgeUseCase:

@@ -24,11 +24,11 @@ from pathlib import Path
 import boto3
 from prometheus_client import start_http_server
 
-from src.config import settings
-from src.controllers.messages.inbound_handler import (
+from src.application.handlers.messages.inbound_handler import (
     InboundMessageHandler,
     InboundUseCases,
 )
+from src.config import settings
 from src.infrastructure.configs import configure_logging
 from src.infrastructure.db.session import async_session_factory, engine
 from src.infrastructure.dependencies import (

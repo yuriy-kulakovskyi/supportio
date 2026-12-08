@@ -62,6 +62,13 @@ class Settings(BaseSettings):
     # idle queue costs about one request every 20 seconds.
     sqs_wait_seconds: int = 20
 
+    # Knowledge: how long a chunk may be, and the most one business's
+    # snapshot may hold. The portal refuses edits past 20 MB of UTF-8 text
+    # too; chunks are packed, so 40,000 leaves room for 20 MB of short lines.
+    knowledge_chunk_max_chars: int = 600
+    knowledge_snapshot_max_bytes: int = 20 * 1024 * 1024
+    knowledge_snapshot_max_chunks: int = 40_000
+
     # "ignore": a variable this service no longer reads, left behind in an
     # existing .env, must not stop it from starting.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

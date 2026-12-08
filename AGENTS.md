@@ -20,10 +20,10 @@ Every call goes down this chain one step at a time. No layer skips one, and no l
 | Domain | `src/domain/` | Entities, value objects, domain errors | Nothing outside the domain |
 | Service | `src/application/services/` | Reusable domain operations; the **only** layer that touches repositories and ports (`src/application/ports/`) | Domain, ports, repository interfaces |
 | Use case | `src/application/use_cases/` | One user action each; coordinates services | Services, domain types |
-| Controller | `src/controllers/` (HTTP) and `src/cli/` (command line) | Parse input, call **one** use case, shape the output | Use cases only |
+| Controller | `src/controllers/` (HTTP), `src/application/handlers/` (messages from other services) and `src/cli/` (command line) | Parse input, call **one** use case, shape the output | Use cases only |
 
 - A use case never calls another use case, and never touches a repository directly.
-- A controller never calls a service or a repository. CLIs are controllers and follow the same rule.
+- A controller never calls a service or a repository. Message handlers and CLIs are controllers and follow the same rule.
 - Tools the voice agent calls (`src/application/tools/`) are part of a use case's machinery and call services, never use cases.
 - Repositories live in `src/infrastructure/`: the interfaces in `src/infrastructure/repositories/`, the SQL implementations in `src/infrastructure/db/repositories/`. Services import the **interfaces** only, never an implementation; this is the one sanctioned import from `src/application/` into `src/infrastructure/`.
 - Concrete technology lives in `src/infrastructure/`; `src/infrastructure/dependencies.py` is the only place that wires implementations together.

@@ -1,5 +1,6 @@
 import uuid
 
+from src.application.services.chunking_service import ChunkingService
 from src.application.use_cases.ingest_knowledge import (
     IngestKnowledgeCommand,
     IngestKnowledgeUseCase,
@@ -10,6 +11,9 @@ from src.tests.fakes import FakeEmbeddingProvider, FakeKnowledgeRepository, embe
 from src.tests.fakes.clock import NOW, FixedClock
 from src.tests.fakes.services import knowledge_service
 
+# Two paragraphs too long to pack into one 30-character chunk.
+TWO_PARAGRAPHS = "Refunds take five days.\n\nWe open at nine."
+
 
 def make_use_case(
     clock: FixedClock | None = None,
@@ -18,7 +22,11 @@ def make_use_case(
     repository = FakeKnowledgeRepository(existing)
     provider = FakeEmbeddingProvider()
     return (
-        IngestKnowledgeUseCase(knowledge_service(repository, provider, clock)),
+        IngestKnowledgeUseCase(
+            knowledge_service(repository, provider, clock),
+            # Small, so the two paragraphs below stay two chunks.
+            ChunkingService(max_chars=30),
+        ),
         repository,
         provider,
     )
@@ -32,7 +40,7 @@ async def test_stores_each_chunk_with_its_position_and_source():
         IngestKnowledgeCommand(
             agent_id=agent_id,
             business_id=None,
-            chunks=["Refunds take five days.", "We open at nine."],
+            text=TWO_PARAGRAPHS,
             title="FAQ",
             source="faq.md",
             metadata={"lang": "en"},
@@ -56,7 +64,7 @@ async def test_each_chunk_gets_its_own_copy_of_the_metadata():
         IngestKnowledgeCommand(
             agent_id=uuid.uuid4(),
             business_id=None,
-            chunks=["a", "b"],
+            text=TWO_PARAGRAPHS,
             metadata={"lang": "en"},
         )
     )
@@ -65,11 +73,11 @@ async def test_each_chunk_gets_its_own_copy_of_the_metadata():
     assert saved[1].metadata == {"lang": "en"}
 
 
-async def test_no_chunks_means_no_embedding_and_nothing_saved():
+async def test_blank_text_means_no_embedding_and_nothing_saved():
     use_case, repository, provider = make_use_case()
 
     saved = await use_case.execute(
-        IngestKnowledgeCommand(agent_id=uuid.uuid4(), business_id=None, chunks=[])
+        IngestKnowledgeCommand(agent_id=uuid.uuid4(), business_id=None, text="  \n\n ")
     )
 
     assert saved == []
@@ -82,7 +90,7 @@ async def test_every_chunk_of_a_batch_is_stamped_with_the_same_moment():
 
     saved = await use_case.execute(
         IngestKnowledgeCommand(
-            agent_id=uuid.uuid4(), business_id=None, chunks=["a", "b"]
+            agent_id=uuid.uuid4(), business_id=None, text=TWO_PARAGRAPHS
         )
     )
 
@@ -109,7 +117,7 @@ async def test_by_default_new_chunks_are_added_to_the_existing_ones():
     use_case, repository, _ = make_use_case(existing=[old_chunk(agent_id, "old")])
 
     await use_case.execute(
-        IngestKnowledgeCommand(agent_id=agent_id, business_id=None, chunks=["new"])
+        IngestKnowledgeCommand(agent_id=agent_id, business_id=None, text="new")
     )
 
     assert sorted(c.content for c in repository.chunks.values()) == ["new", "old"]
@@ -127,7 +135,7 @@ async def test_replace_clears_only_this_agents_own_chunks_first():
 
     await use_case.execute(
         IngestKnowledgeCommand(
-            agent_id=agent_id, business_id=None, chunks=["new"], replace=True
+            agent_id=agent_id, business_id=None, text="new", replace=True
         )
     )
 
@@ -143,7 +151,7 @@ async def test_with_a_business_the_chunks_belong_to_it():
     use_case, _, _ = make_use_case()
 
     saved = await use_case.execute(
-        IngestKnowledgeCommand(agent_id=agent_id, business_id=ACME, chunks=["a"])
+        IngestKnowledgeCommand(agent_id=agent_id, business_id=ACME, text="a")
     )
 
     assert [(c.business_id, c.agent_id) for c in saved] == [(ACME, agent_id)]
@@ -162,7 +170,7 @@ async def test_replace_with_a_business_swaps_the_whole_business_knowledge():
 
     await use_case.execute(
         IngestKnowledgeCommand(
-            agent_id=agent_id, business_id=ACME, chunks=["new"], replace=True
+            agent_id=agent_id, business_id=ACME, text="new", replace=True
         )
     )
 

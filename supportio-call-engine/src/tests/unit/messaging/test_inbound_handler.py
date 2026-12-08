@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
+from src.application.handlers.messages.inbound_handler import (
+    InboundMessageHandler,
+    InboundUseCases,
+)
 from src.application.use_cases.deactivate_agent import DeactivateAgentUseCase
 from src.application.use_cases.upsert_agent_from_business import (
     UpsertAgentFromBusinessUseCase,
-)
-from src.controllers.messages.inbound_handler import (
-    InboundMessageHandler,
-    InboundUseCases,
 )
 from src.infrastructure.messaging.contract import UnreadableMessageError
 from src.tests.fakes import FakeAgentRepository, FakePhoneNumberRepository

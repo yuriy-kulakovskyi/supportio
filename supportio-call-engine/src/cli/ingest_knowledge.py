@@ -3,8 +3,8 @@
 The chunks belong to the agent's business, so every agent of that business
 answers from them. An agent without a business gets them to itself.
 
-The file is split on blank lines; each paragraph becomes one chunk, and
-paragraphs longer than --max-chars are split further on sentence ends.
+The file is split into chunks of up to KNOWLEDGE_CHUNK_MAX_CHARS: short
+paragraphs are packed together, long ones split on sentence ends.
 
     uv run python -m src.cli.ingest_knowledge \
         --number +380671234567 \
@@ -17,7 +17,6 @@ whole business's knowledge, or the agent's own when it has no business.
 import argparse
 import asyncio
 import contextlib
-import re
 from pathlib import Path
 
 from src.application.use_cases.ingest_knowledge import IngestKnowledgeCommand
@@ -34,40 +33,12 @@ from src.infrastructure.dependencies import (
     get_embedding_provider,
 )
 
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
-
-
-def chunk_text(text: str, max_chars: int) -> list[str]:
-    """Paragraphs, with over-long ones split on sentence boundaries."""
-    chunks: list[str] = []
-
-    for paragraph in re.split(r"\n\s*\n", text):
-        paragraph = " ".join(paragraph.split())
-        if not paragraph:
-            continue
-        if len(paragraph) <= max_chars:
-            chunks.append(paragraph)
-            continue
-
-        current = ""
-        for sentence in SENTENCE_END.split(paragraph):
-            if current and len(current) + len(sentence) + 1 > max_chars:
-                chunks.append(current)
-                current = sentence
-            else:
-                current = f"{current} {sentence}".strip()
-        if current:
-            chunks.append(current)
-
-    return chunks
-
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--number", required=True, help="Agent's number, E.164")
     parser.add_argument("--file", required=True, type=Path)
     parser.add_argument("--title", default=None)
-    parser.add_argument("--max-chars", type=int, default=600)
     parser.add_argument(
         "--replace",
         action="store_true",
@@ -88,8 +59,8 @@ async def main() -> None:
     if not args.file.is_file():
         raise SystemExit(f"error: no such file: {args.file}")
 
-    chunks = chunk_text(args.file.read_text(encoding="utf-8"), args.max_chars)
-    if not chunks:
+    text = args.file.read_text(encoding="utf-8")
+    if not text.strip():
         raise SystemExit(f"error: {args.file} has no text to ingest")
 
     try:
@@ -112,12 +83,12 @@ async def main() -> None:
             print(f"loading {provider.model} ...")
             await provider.warmup()
 
-            print(f"embedding {len(chunks)} chunks ...")
+            print("embedding ...")
             stored = await build_ingest_knowledge(session).execute(
                 IngestKnowledgeCommand(
                     agent_id=agent_id,
                     business_id=business_id,
-                    chunks=chunks,
+                    text=text,
                     title=args.title or args.file.stem,
                     source=str(args.file),
                     replace=args.replace,
