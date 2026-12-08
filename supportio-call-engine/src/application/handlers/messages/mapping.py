@@ -1,15 +1,23 @@
 """Contract payloads to use case commands. Raises ValueError for a value
 the domain refuses (a malformed number or business id)."""
 
+from src.application.handlers.messages.contract import (
+    AgentDeleted,
+    AgentUpserted,
+    KnowledgeUpdated,
+)
 from src.application.services.phone_number_service import NumberRoute
 from src.application.use_cases.deactivate_agent import DeactivateAgentCommand
+from src.application.use_cases.replace_business_knowledge import (
+    ReplaceBusinessKnowledgeCommand,
+    SnapshotDocument,
+)
 from src.application.use_cases.upsert_agent_from_business import (
     UpsertAgentFromBusinessCommand,
 )
 from src.domain.entities.agent import AgentSnapshot
 from src.domain.value_objects.business import BusinessSlug
 from src.domain.value_objects.phone import E164Number
-from src.infrastructure.messaging.contract import AgentDeleted, AgentUpserted
 
 
 def to_upsert_command(payload: AgentUpserted) -> UpsertAgentFromBusinessCommand:
@@ -52,4 +60,19 @@ def to_deactivate_command(payload: AgentDeleted) -> DeactivateAgentCommand:
         external_id=payload.external_id,
         vapi_assistant_id=payload.vapi_assistant_id,
         updated_at=payload.updated_at,
+    )
+
+
+def to_replace_knowledge_command(
+    payload: KnowledgeUpdated,
+) -> ReplaceBusinessKnowledgeCommand:
+    return ReplaceBusinessKnowledgeCommand(
+        business_id=BusinessSlug(payload.business_id),
+        updated_at=payload.updated_at,
+        documents=[
+            SnapshotDocument(
+                s3_key=document.s3_key, title=document.title, source=document.source
+            )
+            for document in payload.documents
+        ],
     )

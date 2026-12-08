@@ -34,6 +34,14 @@ class KnowledgeRepository(ABC):
         """
 
     @abstractmethod
+    async def embeddings_by_hash(
+        self, business_id: BusinessSlug, content_hashes: set[str], model: str
+    ) -> dict[str, Embedding]:
+        """The stored embedding of each given chunk text the business already
+        has, made by `model`; a hash it doesn't have is left out. Never another
+        business's: what one business wrote is never derived from another's."""
+
+    @abstractmethod
     async def replace_for_business(
         self, business_id: BusinessSlug, chunks: list[Knowledge]
     ) -> list[Knowledge]:

@@ -1,4 +1,4 @@
-"""The controller for the portal's messages, with storage faked out."""
+"""The handler for the portal's messages, with storage faked out."""
 
 import json
 from collections.abc import AsyncIterator
@@ -7,21 +7,40 @@ from pathlib import Path
 
 import pytest
 
+from src.application.handlers.messages.contract import UnreadableMessageError
 from src.application.handlers.messages.inbound_handler import (
     InboundMessageHandler,
     InboundUseCases,
 )
+from src.application.services.chunking_service import ChunkingService
+from src.application.services.knowledge_snapshot_service import (
+    KnowledgeSnapshotService,
+)
 from src.application.use_cases.deactivate_agent import DeactivateAgentUseCase
+from src.application.use_cases.replace_business_knowledge import (
+    ReplaceBusinessKnowledgeUseCase,
+)
 from src.application.use_cases.upsert_agent_from_business import (
     UpsertAgentFromBusinessUseCase,
 )
-from src.infrastructure.messaging.contract import UnreadableMessageError
-from src.tests.fakes import FakeAgentRepository, FakePhoneNumberRepository
+from src.domain.value_objects.business import BusinessSlug
+from src.tests.fakes import (
+    FakeAgentRepository,
+    FakeKnowledgeRepository,
+    FakeKnowledgeSnapshotRepository,
+    FakePhoneNumberRepository,
+)
 from src.tests.fakes.clock import FixedClock
+from src.tests.fakes.document_store import FakeDocumentStore
+from src.tests.fakes.locks import FakeLocks
 from src.tests.fakes.log_context import RecordingLogContext
-from src.tests.fakes.services import agent_service, phone_number_service
+from src.tests.fakes.services import (
+    agent_service,
+    knowledge_service,
+    phone_number_service,
+)
 
-EXAMPLES = Path("src/infrastructure/messaging/contract/examples")
+EXAMPLES = Path("src/application/handlers/messages/contract/examples")
 
 
 def example(name: str) -> dict:
@@ -31,10 +50,17 @@ def example(name: str) -> dict:
 class World:
     """The handler over fakes, counting the units of work it opened."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_bytes: int = 20 * 1024 * 1024) -> None:
         clock = FixedClock()
         self.agents = FakeAgentRepository()
         numbers = FakePhoneNumberRepository()
+        self.knowledge = FakeKnowledgeRepository()
+        self.documents = FakeDocumentStore(
+            {
+                d["s3_key"]: f"About {d['title']}."
+                for d in example("knowledge.updated")["payload"]["documents"]
+            }
+        )
         self.use_cases = InboundUseCases(
             upsert=UpsertAgentFromBusinessUseCase(
                 agent_service(self.agents, clock),
@@ -45,6 +71,19 @@ class World:
                 agent_service(self.agents, clock),
                 phone_number_service(numbers, clock),
                 RecordingLogContext(),
+            ),
+            replace_knowledge=ReplaceBusinessKnowledgeUseCase(
+                knowledge_service(self.knowledge, clock=clock),
+                KnowledgeSnapshotService(
+                    FakeKnowledgeSnapshotRepository(),
+                    self.documents,
+                    FakeLocks(),
+                    clock,
+                ),
+                ChunkingService(600),
+                RecordingLogContext(),
+                max_bytes=max_bytes,
+                max_chunks=40_000,
             ),
         )
         self.units = 0
@@ -125,3 +164,46 @@ async def test_a_refusal_never_names_a_value():
 
     assert "Not A Slug!" not in str(error.value)
     assert message["payload"]["webhook_secret"] not in str(error.value)
+
+
+async def test_applies_a_knowledge_snapshot():
+    world = World()
+    message = example("knowledge.updated")
+
+    await world.handle(json.dumps(message))
+
+    business = BusinessSlug(message["payload"]["business_id"])
+    chunks = sorted(world.knowledge.chunks.values(), key=lambda c: c.content)
+    assert [(c.content, c.title, c.business_id) for c in chunks] == [
+        ("About FAQ.", "FAQ", business),
+        ("About Prices.", "Prices", business),
+    ]
+
+
+async def test_a_snapshot_too_large_is_unreadable_and_names_no_content():
+    world = World(max_bytes=5)
+
+    with pytest.raises(UnreadableMessageError) as raised:
+        await world.handle(json.dumps(example("knowledge.updated")))
+
+    assert "About" not in str(raised.value)
+    assert world.knowledge.chunks == {}
+
+
+async def test_a_document_that_is_not_text_is_unreadable():
+    world = World()
+    message = example("knowledge.updated")
+    world.documents.documents[message["payload"]["documents"][0]["s3_key"]] = b"\xff"
+
+    with pytest.raises(UnreadableMessageError):
+        await world.handle(json.dumps(message))
+
+
+async def test_a_missing_document_is_worth_another_try():
+    world = World()
+    world.documents.documents.clear()
+
+    with pytest.raises(Exception) as raised:
+        await world.handle(json.dumps(example("knowledge.updated")))
+
+    assert not isinstance(raised.value, UnreadableMessageError)

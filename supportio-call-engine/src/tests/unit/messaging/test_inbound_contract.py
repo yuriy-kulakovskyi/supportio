@@ -6,15 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from src.infrastructure.messaging.contract import (
+from src.application.handlers.messages.contract import (
     AgentDeleted,
     AgentUpserted,
+    KnowledgeUpdated,
     UnreadableMessageError,
     UnsupportedMessageError,
     parse_inbound,
 )
 
-EXAMPLES = Path("src/infrastructure/messaging/contract/examples")
+EXAMPLES = Path("src/application/handlers/messages/contract/examples")
 
 
 def example(name: str) -> dict:
@@ -93,3 +94,41 @@ def test_never_shows_the_secret_in_a_repr_or_an_error():
         parse_inbound(broken)
     assert str(error.value) == "max_call_duration: int_parsing"
     assert secret not in str(error.value)
+
+
+def test_the_knowledge_example_parses():
+    envelope, payload = parse_inbound(example("knowledge.updated"))
+
+    assert envelope.type == "knowledge.updated"
+    assert isinstance(payload, KnowledgeUpdated)
+    assert [d.title for d in payload.documents] == ["FAQ", "Prices"]
+    assert payload.documents[1].source is None
+
+
+def test_a_knowledge_snapshot_may_have_no_documents():
+    message = example("knowledge.updated")
+    message["payload"]["documents"] = []
+
+    _, payload = parse_inbound(message)
+
+    assert isinstance(payload, KnowledgeUpdated)
+    assert payload.documents == []
+
+
+@pytest.mark.parametrize("field", ["s3_key", "title", "source"])
+def test_refuses_a_document_without_one_of_its_fields(field: str):
+    message = example("knowledge.updated")
+    del message["payload"]["documents"][0][field]
+
+    with pytest.raises(UnreadableMessageError):
+        parse_inbound(message)
+
+
+def test_refuses_resolved_cases_in_a_knowledge_snapshot():
+    # Businesses don't write resolved cases: a portal still sending them is
+    # out of date, and its message must not be half-applied.
+    message = example("knowledge.updated")
+    message["payload"]["resolved_cases_s3_key"] = "acme/2026/cases.json"
+
+    with pytest.raises(UnreadableMessageError):
+        parse_inbound(message)

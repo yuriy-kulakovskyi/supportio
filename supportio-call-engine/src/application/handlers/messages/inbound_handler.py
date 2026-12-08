@@ -9,19 +9,36 @@ from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 
+from src.application.handlers.messages.contract import (
+    AgentDeleted,
+    AgentUpserted,
+    InboundPayload,
+    UnreadableMessageError,
+    parse_inbound,
+)
 from src.application.handlers.messages.mapping import (
     to_deactivate_command,
+    to_replace_knowledge_command,
     to_upsert_command,
 )
-from src.application.use_cases.deactivate_agent import DeactivateAgentUseCase
+from src.application.use_cases.deactivate_agent import (
+    DeactivateAgentCommand,
+    DeactivateAgentUseCase,
+)
+from src.application.use_cases.replace_business_knowledge import (
+    ReplaceBusinessKnowledgeCommand,
+    ReplaceBusinessKnowledgeUseCase,
+)
 from src.application.use_cases.upsert_agent_from_business import (
     UpsertAgentFromBusinessCommand,
     UpsertAgentFromBusinessUseCase,
 )
-from src.infrastructure.messaging.contract import (
-    AgentUpserted,
-    UnreadableMessageError,
-    parse_inbound,
+from src.domain.errors.knowledge import KnowledgeSnapshotError
+
+Command = (
+    UpsertAgentFromBusinessCommand
+    | DeactivateAgentCommand
+    | ReplaceBusinessKnowledgeCommand
 )
 
 
@@ -29,6 +46,7 @@ from src.infrastructure.messaging.contract import (
 class InboundUseCases:
     upsert: UpsertAgentFromBusinessUseCase
     deactivate: DeactivateAgentUseCase
+    replace_knowledge: ReplaceBusinessKnowledgeUseCase
 
 
 # One transaction per message, committed on a clean exit only.
@@ -44,11 +62,7 @@ class InboundMessageHandler:
         never be applied; any other error is worth another try."""
         try:
             _, payload = parse_inbound(json.loads(body))
-            command = (
-                to_upsert_command(payload)
-                if isinstance(payload, AgentUpserted)
-                else to_deactivate_command(payload)
-            )
+            command = _to_command(payload)
         except UnreadableMessageError:
             raise
         except json.JSONDecodeError:
@@ -63,5 +77,20 @@ class InboundMessageHandler:
         async with self._unit_of_work() as use_cases:
             if isinstance(command, UpsertAgentFromBusinessCommand):
                 await use_cases.upsert.execute(command)
-            else:
+            elif isinstance(command, DeactivateAgentCommand):
                 await use_cases.deactivate.execute(command)
+            else:
+                try:
+                    await use_cases.replace_knowledge.execute(command)
+                except KnowledgeSnapshotError as error:
+                    # Too large or not text: the same every time. Its text
+                    # names sizes only, never content.
+                    raise UnreadableMessageError(str(error)) from None
+
+
+def _to_command(payload: InboundPayload) -> Command:
+    if isinstance(payload, AgentUpserted):
+        return to_upsert_command(payload)
+    if isinstance(payload, AgentDeleted):
+        return to_deactivate_command(payload)
+    return to_replace_knowledge_command(payload)

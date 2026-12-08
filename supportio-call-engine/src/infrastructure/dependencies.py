@@ -10,6 +10,7 @@ from datetime import timedelta
 from functools import lru_cache
 from typing import Annotated
 
+import boto3
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +21,7 @@ from src.application.jobs import (
     LearnCallerProfileJob,
 )
 from src.application.ports.clock import Clock
+from src.application.ports.document_store import DocumentStore
 from src.application.ports.embedding_provider import EmbeddingProvider
 from src.application.ports.event_publisher import EventPublisher
 from src.application.ports.llm_provider import LLMProvider
@@ -34,6 +36,9 @@ from src.application.services.chunking_service import ChunkingService
 from src.application.services.embedding_service import EmbeddingService
 from src.application.services.event_service import EventService
 from src.application.services.knowledge_service import KnowledgeService
+from src.application.services.knowledge_snapshot_service import (
+    KnowledgeSnapshotService,
+)
 from src.application.services.outbox_service import OutboxService
 from src.application.services.phone_number_service import PhoneNumberService
 from src.application.services.resolved_case_service import ResolvedCaseService
@@ -68,6 +73,9 @@ from src.application.use_cases.register_agent import RegisterAgentUseCase
 from src.application.use_cases.release_outbox_messages import (
     ReleaseOutboxMessagesUseCase,
 )
+from src.application.use_cases.replace_business_knowledge import (
+    ReplaceBusinessKnowledgeUseCase,
+)
 from src.application.use_cases.resolve_agent_by_number import (
     ResolveAgentByNumberUseCase,
 )
@@ -84,6 +92,7 @@ from src.infrastructure.db.repositories import (
     SqlAlchemyCallerProfileRepository,
     SqlAlchemyCallRepository,
     SqlAlchemyKnowledgeRepository,
+    SqlAlchemyKnowledgeSnapshotRepository,
     SqlAlchemyOutboxRepository,
     SqlAlchemyPhoneNumberRepository,
 )
@@ -106,6 +115,7 @@ from src.infrastructure.repositories.outbox_repository import OutboxRepository
 from src.infrastructure.repositories.phone_number_repository import (
     PhoneNumberRepository,
 )
+from src.infrastructure.storage.s3_document_store import S3DocumentStore
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
@@ -122,6 +132,20 @@ def get_embedding_provider() -> EmbeddingProvider:
 @lru_cache
 def get_embedding_service() -> EmbeddingService:
     return EmbeddingService(get_embedding_provider())
+
+
+@lru_cache
+def get_document_store() -> DocumentStore:
+    """The portal's knowledge bucket, read with the supportio-engine user's
+    credentials (the standard AWS variables)."""
+    if not settings.s3_knowledge_bucket or not settings.aws_region:
+        raise RuntimeError(
+            "S3_KNOWLEDGE_BUCKET and AWS_REGION are required to read knowledge"
+        )
+    return S3DocumentStore(
+        boto3.client("s3", region_name=settings.aws_region),
+        settings.s3_knowledge_bucket,
+    )
 
 
 @lru_cache
@@ -440,6 +464,25 @@ def build_upsert_agent_from_business(
     services = _services(session)
     return UpsertAgentFromBusinessUseCase(
         services.agents, services.phone_numbers, get_log_context()
+    )
+
+
+def build_replace_business_knowledge(
+    session: AsyncSession,
+) -> ReplaceBusinessKnowledgeUseCase:
+    clock = get_clock()
+    return ReplaceBusinessKnowledgeUseCase(
+        _services(session).knowledge,
+        KnowledgeSnapshotService(
+            SqlAlchemyKnowledgeSnapshotRepository(session),
+            get_document_store(),
+            PostgresAdvisoryLocks(session),
+            clock,
+        ),
+        ChunkingService(settings.knowledge_chunk_max_chars),
+        get_log_context(),
+        max_bytes=settings.knowledge_snapshot_max_bytes,
+        max_chunks=settings.knowledge_snapshot_max_chunks,
     )
 
 

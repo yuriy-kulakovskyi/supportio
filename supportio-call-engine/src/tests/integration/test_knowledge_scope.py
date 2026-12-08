@@ -154,9 +154,9 @@ async def test_a_row_without_any_owner_is_rejected(session):
         async with session.begin_nested():
             await session.execute(
                 text(
-                    "INSERT INTO knowledge (id, content, embedding, embedding_model,"
-                    " chunk_index, extra, created_at, updated_at)"
-                    " VALUES (gen_random_uuid(), 'orphan', '[1,0,0]', 'm', 0, '{}',"
-                    " now(), now())"
+                    "INSERT INTO knowledge (id, content, content_hash, embedding,"
+                    " embedding_model, chunk_index, extra, created_at, updated_at)"
+                    " VALUES (gen_random_uuid(), 'orphan', 'h', '[1,0,0]', 'm', 0,"
+                    " '{}', now(), now())"
                 )
             )

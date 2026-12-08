@@ -1,0 +1,22 @@
+{
+  "event_id": "b3a1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+  "type": "knowledge.updated",
+  "version": 1,
+  "occurred_at": "2026-12-08T11:26:31.058Z",
+  "payload": {
+    "business_id": "684b9560-cd21-4ea2-ae14-b5107b470cda",
+    "updated_at": "2026-12-08T11:26:31.058Z",
+    "documents": [
+      {
+        "s3_key": "684b9560-cd21-4ea2-ae14-b5107b470cda/2026-12-08T11:26:31.058Z/0b6e1c52-8f3a-4d2e-9a71-5c4b3e2d1f00.md",
+        "title": "FAQ",
+        "source": "faq.md"
+      },
+      {
+        "s3_key": "684b9560-cd21-4ea2-ae14-b5107b470cda/2026-12-08T11:26:31.058Z/7d2f9e14-3b6a-4c8d-b5e0-1a2b3c4d5e6f.md",
+        "title": "Prices",
+        "source": null
+      }
+    ]
+  }
+}

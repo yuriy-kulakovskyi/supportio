@@ -61,6 +61,14 @@ class Settings(BaseSettings):
     # Long polling: a receive waits up to this long for a message, so an
     # idle queue costs about one request every 20 seconds.
     sqs_wait_seconds: int = 20
+    # The queue's visibility timeout (Terraform: 300 s); while a message is
+    # being handled the worker extends it every sqs_visibility_extend_seconds,
+    # so a long knowledge snapshot is not handed out a second time.
+    sqs_visibility_seconds: int = 300
+    sqs_visibility_extend_seconds: int = 60
+    # Where the portal puts knowledge documents (Terraform's knowledge bucket).
+    # Required with SQS_INBOUND_QUEUE_URL: the engine reads them from there.
+    s3_knowledge_bucket: str | None = None
 
     # Knowledge: how long a chunk may be, and the most one business's
     # snapshot may hold. The portal refuses edits past 20 MB of UTF-8 text

@@ -7,6 +7,7 @@ from src.domain.entities.bottleneck import Bottleneck
 from src.domain.entities.call import Call
 from src.domain.entities.caller_profile import CallerProfile
 from src.domain.entities.knowledge import Knowledge
+from src.domain.entities.knowledge_snapshot import KnowledgeSnapshot
 from src.domain.entities.outbox_message import OutboxMessage
 from src.domain.entities.phone_number import PhoneNumber
 from src.domain.value_objects.business import BusinessSlug
@@ -17,6 +18,7 @@ from src.infrastructure.db.models.bottleneck import BottleneckModel
 from src.infrastructure.db.models.call import CallModel
 from src.infrastructure.db.models.caller_profile import CallerProfileModel
 from src.infrastructure.db.models.knowledge import KnowledgeModel
+from src.infrastructure.db.models.knowledge_snapshot import KnowledgeSnapshotModel
 from src.infrastructure.db.models.phone_number import PhoneNumberModel
 
 
@@ -123,12 +125,29 @@ def knowledge_to_model(entity: Knowledge) -> KnowledgeModel:
         business_id=str(entity.business_id) if entity.business_id else None,
         agent_id=entity.agent_id,
         content=entity.content,
+        content_hash=entity.content_hash,
         embedding=entity.embedding.as_list(),
         embedding_model=entity.embedding.model,
         title=entity.title,
         source=entity.source,
         chunk_index=entity.chunk_index,
         extra=entity.metadata,
+        created_at=entity.created_at,
+    )
+
+
+def knowledge_snapshot_to_entity(model: KnowledgeSnapshotModel) -> KnowledgeSnapshot:
+    return KnowledgeSnapshot(
+        business_id=BusinessSlug(model.business_id),
+        updated_at=model.updated_at,
+        created_at=model.created_at,
+    )
+
+
+def knowledge_snapshot_to_model(entity: KnowledgeSnapshot) -> KnowledgeSnapshotModel:
+    return KnowledgeSnapshotModel(
+        business_id=str(entity.business_id),
+        updated_at=entity.updated_at,
         created_at=entity.created_at,
     )
 

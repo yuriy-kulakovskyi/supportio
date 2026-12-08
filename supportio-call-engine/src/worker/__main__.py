@@ -1,5 +1,5 @@
 """The worker: runs the follow-up work the webhook queued, sends events, and
-applies the portal's messages (agent changes) from SQS.
+applies the portal's messages (agent changes, knowledge snapshots) from SQS.
 
     uv run python -m src.worker
 
@@ -8,7 +8,8 @@ rest of its batch back and exits 0. Several can run side by side: each
 claims rows the others do not hold.
 
 Reads the portal's queue only when SQS_INBOUND_QUEUE_URL is set; without it
-messages wait on the queue.
+messages wait on the queue. With it, S3_KNOWLEDGE_BUCKET is required too, and
+the embedding model is loaded before the first message.
 
 Serves its own Prometheus metrics on WORKER_METRICS_PORT, and touches
 WORKER_HEARTBEAT_FILE on every loop for a health check to read.
@@ -37,7 +38,10 @@ from src.infrastructure.dependencies import (
     build_get_outbox_stats,
     build_process_outbox_message,
     build_release_outbox_messages,
+    build_replace_business_knowledge,
     build_upsert_agent_from_business,
+    get_document_store,
+    get_embedding_provider,
     get_log_context,
 )
 from src.infrastructure.messaging.sqs_consumer import SqsConsumer
@@ -72,6 +76,7 @@ async def inbound_unit_of_work() -> AsyncIterator[InboundUseCases]:
             yield InboundUseCases(
                 upsert=build_upsert_agent_from_business(session),
                 deactivate=build_deactivate_agent(session),
+                replace_knowledge=build_replace_business_knowledge(session),
             )
             await session.commit()
 
@@ -82,11 +87,15 @@ def inbound_consumer() -> SqsConsumer | None:
         return None
     if not settings.aws_region:
         raise RuntimeError("AWS_REGION is required to read SQS_INBOUND_QUEUE_URL")
+    # Fails now, not on the first knowledge snapshot, when the bucket is unset.
+    get_document_store()
     return SqsConsumer(
         boto3.client("sqs", region_name=settings.aws_region),
         settings.sqs_inbound_queue_url,
         InboundMessageHandler(inbound_unit_of_work),
         wait_seconds=settings.sqs_wait_seconds,
+        visibility_seconds=settings.sqs_visibility_seconds,
+        extend_every_seconds=settings.sqs_visibility_extend_seconds,
     )
 
 
@@ -121,6 +130,10 @@ async def main() -> None:
         log_scope=get_log_context().request_scope,
     )
     consumer = inbound_consumer()
+    if consumer is not None:
+        # About 1 GB, loaded once: the first snapshot should not pay for it
+        # while its message's visibility runs.
+        await get_embedding_provider().warmup()
 
     def stop() -> None:
         worker.stop()

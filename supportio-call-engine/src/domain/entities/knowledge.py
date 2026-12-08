@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -42,6 +43,16 @@ class Knowledge:
     @property
     def embedding_model(self) -> str:
         return self.embedding.model
+
+    @property
+    def content_hash(self) -> str:
+        return self.hash_content(self.content)
+
+    @staticmethod
+    def hash_content(content: str) -> str:
+        """Identifies a chunk's text, so an unchanged chunk keeps its
+        embedding when a snapshot replaces the knowledge around it."""
+        return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
     def reembed(self, embedding: Embedding) -> None:
         self.embedding = embedding

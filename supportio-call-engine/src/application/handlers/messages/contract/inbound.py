@@ -67,9 +67,32 @@ class AgentDeleted(_Strict):
     updated_at: AwareDatetime
 
 
+class KnowledgeDocumentEntry(_Strict):
+    # Where the portal put the document's text (UTF-8) in the knowledge bucket.
+    s3_key: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    source: str | None
+
+
+class KnowledgeUpdated(_Strict):
+    """The business's whole knowledge: it replaces what the engine had.
+
+    No resolved cases: a business never writes those, they come from calls.
+    """
+
+    business_id: str
+    # The engine drops a snapshot no newer than the last one it applied.
+    updated_at: AwareDatetime
+    # Empty when the business deleted its last document: its knowledge clears.
+    documents: list[KnowledgeDocumentEntry]
+
+
+InboundPayload = AgentUpserted | AgentDeleted | KnowledgeUpdated
+
 _INBOUND: dict[tuple[str, int], type[_Strict]] = {
     ("agent.upserted", 1): AgentUpserted,
     ("agent.deleted", 1): AgentDeleted,
+    ("knowledge.updated", 1): KnowledgeUpdated,
 }
 
 
@@ -86,7 +109,7 @@ class UnsupportedMessageError(UnreadableMessageError):
         super().__init__(f"Unsupported message: {message_type} v{version}")
 
 
-def parse_inbound(raw: object) -> tuple[Envelope, AgentUpserted | AgentDeleted]:
+def parse_inbound(raw: object) -> tuple[Envelope, InboundPayload]:
     """The envelope and its typed payload.
 
     Raises UnreadableMessageError for a malformed message, and its subclass
@@ -100,7 +123,7 @@ def parse_inbound(raw: object) -> tuple[Envelope, AgentUpserted | AgentDeleted]:
         payload = model.model_validate(envelope.payload)
     except ValidationError as error:
         raise UnreadableMessageError(_describe(error)) from None
-    assert isinstance(payload, AgentUpserted | AgentDeleted)
+    assert isinstance(payload, InboundPayload)
     return envelope, payload
 
 

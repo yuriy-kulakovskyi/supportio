@@ -88,6 +88,24 @@ class SqlAlchemyKnowledgeRepository(KnowledgeRepository):
             chunks,
         )
 
+    async def embeddings_by_hash(
+        self, business_id: BusinessSlug, content_hashes: set[str], model: str
+    ) -> dict[str, Embedding]:
+        if not content_hashes:
+            return {}
+        result = await self._session.execute(
+            select(KnowledgeModel.content_hash, KnowledgeModel.embedding).where(
+                KnowledgeModel.business_id == str(business_id),
+                KnowledgeModel.embedding_model == model,
+                KnowledgeModel.content_hash.in_(content_hashes),
+            )
+        )
+        # The same text twice in one knowledge base has the same embedding,
+        # so keeping either is right.
+        return {
+            row.content_hash: Embedding.of(list(row.embedding), model) for row in result
+        }
+
     # --- internals ---------------------------------------------------------
 
     async def _replace(self, owned: Any, chunks: list[Knowledge]) -> list[Knowledge]:

@@ -17,6 +17,7 @@ from src.domain.entities.bottleneck import (
 from src.domain.entities.call import Call, CallMatch
 from src.domain.entities.caller_profile import CallerProfile
 from src.domain.entities.knowledge import Knowledge, KnowledgeMatch
+from src.domain.entities.knowledge_snapshot import KnowledgeSnapshot
 from src.domain.entities.outbox_message import (
     STATUS_DONE,
     STATUS_FAILED,
@@ -35,6 +36,9 @@ from src.infrastructure.repositories.caller_profile_repository import (
     CallerProfileRepository,
 )
 from src.infrastructure.repositories.knowledge_repository import KnowledgeRepository
+from src.infrastructure.repositories.knowledge_snapshot_repository import (
+    KnowledgeSnapshotRepository,
+)
 from src.infrastructure.repositories.outbox_repository import OutboxRepository
 from src.infrastructure.repositories.phone_number_repository import (
     PhoneNumberRepository,
@@ -147,6 +151,17 @@ class FakeKnowledgeRepository(KnowledgeRepository):
         ]
         matches.sort(key=lambda m: m.distance)
         return matches[:limit]
+
+    async def embeddings_by_hash(
+        self, business_id: BusinessSlug, content_hashes: set[str], model: str
+    ) -> dict[str, Embedding]:
+        return {
+            c.content_hash: c.embedding
+            for c in self.chunks.values()
+            if c.business_id == business_id
+            and c.embedding_model == model
+            and c.content_hash in content_hashes
+        }
 
     async def replace_for_business(
         self, business_id: BusinessSlug, chunks: list[Knowledge]
@@ -444,3 +459,17 @@ class FakeOutboxRepository(OutboxRepository):
             if m.status == STATUS_PENDING and m.available_at is not None
         ]
         return min(due, default=None)
+
+
+class FakeKnowledgeSnapshotRepository(KnowledgeSnapshotRepository):
+    def __init__(self, snapshots: list[KnowledgeSnapshot] | None = None) -> None:
+        self.snapshots: dict[BusinessSlug, KnowledgeSnapshot] = {
+            s.business_id: s for s in snapshots or []
+        }
+
+    async def get(self, business_id: BusinessSlug) -> KnowledgeSnapshot | None:
+        return self.snapshots.get(business_id)
+
+    async def save(self, snapshot: KnowledgeSnapshot) -> KnowledgeSnapshot:
+        self.snapshots[snapshot.business_id] = snapshot
+        return snapshot

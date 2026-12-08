@@ -32,6 +32,9 @@ class KnowledgeModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     title: Mapped[str | None] = mapped_column(String(512))
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # sha256 of `content`, hex: how a snapshot finds the embeddings it can
+    # reuse instead of embedding unchanged text again.
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
 
     source: Mapped[str | None] = mapped_column(String(512))
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -47,6 +50,7 @@ class KnowledgeModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
 
     __table_args__ = (
+        Index("ix_knowledge_business_id_content_hash", "business_id", "content_hash"),
         Index(
             "ix_knowledge_embedding_hnsw",
             "embedding",
