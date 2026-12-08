@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -13,6 +14,10 @@ import {
   createKnowledgeDocumentSchema,
 } from '@modules/knowledge/application/handlers/dto/create-knowledge-document.dto';
 import {
+  type UpdateKnowledgeDocumentDto,
+  updateKnowledgeDocumentSchema,
+} from '@modules/knowledge/application/handlers/dto/update-knowledge-document.dto';
+import {
   KnowledgeDocumentDto,
   toKnowledgeDocumentDto,
 } from '@modules/knowledge/application/handlers/presenters/knowledge-document.presenter';
@@ -20,6 +25,7 @@ import { CreateKnowledgeDocumentUseCase } from '@modules/knowledge/application/u
 import { DeleteKnowledgeDocumentUseCase } from '@modules/knowledge/application/usecases/delete-knowledge-document.usecase';
 import { GetKnowledgeDocumentUseCase } from '@modules/knowledge/application/usecases/get-knowledge-document.usecase';
 import { ListKnowledgeDocumentsUseCase } from '@modules/knowledge/application/usecases/list-knowledge-documents.usecase';
+import { UpdateKnowledgeDocumentUseCase } from '@modules/knowledge/application/usecases/update-knowledge-document.usecase';
 import { BusinessId } from '@presentation/decorators/business-id.decorator';
 import { AuthGuard } from '@presentation/guards/auth.guard';
 import { BusinessThrottlerGuard } from '@presentation/guards/business-throttler.guard';
@@ -33,6 +39,7 @@ export class KnowledgeDocumentController {
     private readonly createKnowledgeDocumentUseCase: CreateKnowledgeDocumentUseCase,
     private readonly getKnowledgeDocumentUseCase: GetKnowledgeDocumentUseCase,
     private readonly listKnowledgeDocumentsUseCase: ListKnowledgeDocumentsUseCase,
+    private readonly updateKnowledgeDocumentUseCase: UpdateKnowledgeDocumentUseCase,
     private readonly deleteKnowledgeDocumentUseCase: DeleteKnowledgeDocumentUseCase,
   ) {}
 
@@ -66,6 +73,21 @@ export class KnowledgeDocumentController {
     const document = await this.getKnowledgeDocumentUseCase.execute({
       businessId,
       documentId,
+    });
+    return toKnowledgeDocumentDto(document);
+  }
+
+  @Patch(':id')
+  async updateDocument(
+    @Body(new ZodValidationPipe(updateKnowledgeDocumentSchema))
+    body: UpdateKnowledgeDocumentDto,
+    @BusinessId() businessId: string,
+    @Param('id') documentId: string,
+  ): Promise<KnowledgeDocumentDto> {
+    const document = await this.updateKnowledgeDocumentUseCase.execute({
+      businessId,
+      documentId,
+      changes: body,
     });
     return toKnowledgeDocumentDto(document);
   }

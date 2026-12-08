@@ -8,6 +8,7 @@ import { CreateKnowledgeDocumentUseCase } from '@modules/knowledge/application/u
 import { DeleteKnowledgeDocumentUseCase } from '@modules/knowledge/application/usecases/delete-knowledge-document.usecase';
 import { GetKnowledgeDocumentUseCase } from '@modules/knowledge/application/usecases/get-knowledge-document.usecase';
 import { ListKnowledgeDocumentsUseCase } from '@modules/knowledge/application/usecases/list-knowledge-documents.usecase';
+import { UpdateKnowledgeDocumentUseCase } from '@modules/knowledge/application/usecases/update-knowledge-document.usecase';
 import { KnowledgeDocumentController } from '@modules/knowledge/controllers/knowledge-document.controller';
 import { DrizzleKnowledgeDocumentRepository } from '@modules/knowledge/infrastructure/db/repositories/drizzle-knowledge-document.repository';
 import { KnowledgeDocumentRepository } from '@modules/knowledge/infrastructure/repositories/knowledge-document.repository';
@@ -26,6 +27,7 @@ import { KnowledgeDocumentRepository } from '@modules/knowledge/infrastructure/r
     CreateKnowledgeDocumentUseCase,
     GetKnowledgeDocumentUseCase,
     ListKnowledgeDocumentsUseCase,
+    UpdateKnowledgeDocumentUseCase,
     DeleteKnowledgeDocumentUseCase,
   ],
 })
