@@ -146,3 +146,27 @@ export const outboxMessages = pgTable(
       .where(sql`${table.status} = 'pending'`),
   ],
 );
+
+export const callerProfiles = pgTable(
+  'caller_profile',
+  {
+    id: uuid().primaryKey(),
+    businessId: varchar({ length: 64 })
+      .notNull()
+      .references(() => businessAccounts.id),
+    phoneNumber: varchar({ length: 16 }).notNull(),
+    name: varchar({ length: 255 }),
+    callsCount: integer().notNull(),
+    lastCallAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    // Partial, so a deleted profile doesn't block a new one for the same
+    // number; it also serves the per-business lookups.
+    uniqueIndex('caller_profile_business_phone_number_idx')
+      .on(table.businessId, table.phoneNumber)
+      .where(sql`${table.deletedAt} IS NULL`),
+  ],
+);

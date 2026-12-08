@@ -1,0 +1,292 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3ffb88fe-9b33-45c8-b249-962a06e9470f",
+  "prevIds": [
+    "4ae76241-61bf-4341-8d28-c894263d830e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "caller_profile"
+      ],
+      "writes": [
+        "s|tbl|public.caller_profile",
+        "n|tbl|public.caller_profile",
+        "e|tbl|public.caller_profile",
+        "n|rel|public.caller_profile",
+        "n|type|public.caller_profile",
+        "n|rel|public.caller_profile_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "caller_profile",
+        "caller_profile_business_phone_number_idx"
+      ],
+      "writes": [
+        "s|idx|public.caller_profile_business_phone_number_idx",
+        "n|idx|public.caller_profile_business_phone_number_idx",
+        "e|idx|public.caller_profile_business_phone_number_idx",
+        "n|rel|public.caller_profile_business_phone_number_idx"
+      ],
+      "reads": [
+        "n|tbl|public.caller_profile",
+        "n|sch|public",
+        "n|col|public.caller_profile.businessId",
+        "n|col|public.caller_profile.phoneNumber"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "caller_profile"
+      ],
+      "writes": [
+        "s|fk|public.caller_profile.caller_profile_businessId_business_account_id_fkey",
+        "n|fk|public.caller_profile.caller_profile_businessId_business_account_id_fkey",
+        "e|fk|public.caller_profile.caller_profile_businessId_business_account_id_fkey",
+        "n|con|public.caller_profile.caller_profile_businessId_business_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.caller_profile",
+        "n|sch|public",
+        "n|tbl|public.business_account",
+        "n|sch|public",
+        "n|col|public.caller_profile.businessId",
+        "n|col|public.business_account.id",
+        "e|uniqueness|public.business_account.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "caller_profile",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "businessId",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "phoneNumber",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "name",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "callsCount",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "lastCallAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "createdAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "updatedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "deletedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "caller_profile_business_phone_number_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "businessId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "phoneNumber",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"deletedAt\" IS NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "caller_profile_businessId_business_account_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "businessId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "business_account",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "caller_profile",
+        "name": "caller_profile_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
