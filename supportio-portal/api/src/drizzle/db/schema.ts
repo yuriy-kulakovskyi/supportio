@@ -78,6 +78,24 @@ export const agents = pgTable(
   ],
 );
 
+// What the business's agents answer from; sent to the call engine as part of
+// the business's knowledge snapshot.
+export const knowledgeDocuments = pgTable(
+  'knowledge_document',
+  {
+    id: uuid().primaryKey(),
+    businessId: varchar({ length: 64 })
+      .notNull()
+      .references(() => businessAccounts.id),
+    title: varchar({ length: 255 }).notNull(),
+    content: text().notNull(),
+    source: varchar({ length: 255 }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [index('knowledge_document_business_idx').on(table.businessId)],
+);
+
 // Messages to the call engine, written in the same transaction as the change
 // that caused them and sent later by the relay, so a message leaves only for
 // a committed change and is never lost while SQS is down.

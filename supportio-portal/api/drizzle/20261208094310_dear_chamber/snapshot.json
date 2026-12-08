@@ -1,0 +1,252 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e624f367-43c0-45ed-b757-367e3185ff9d",
+  "prevIds": [
+    "442ea2ac-4955-41eb-9d78-a7da8f0c8068"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "knowledge_document"
+      ],
+      "writes": [
+        "s|tbl|public.knowledge_document",
+        "n|tbl|public.knowledge_document",
+        "e|tbl|public.knowledge_document",
+        "n|rel|public.knowledge_document",
+        "n|type|public.knowledge_document",
+        "n|rel|public.knowledge_document_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "knowledge_document",
+        "knowledge_document_business_idx"
+      ],
+      "writes": [
+        "s|idx|public.knowledge_document_business_idx",
+        "n|idx|public.knowledge_document_business_idx",
+        "e|idx|public.knowledge_document_business_idx",
+        "n|rel|public.knowledge_document_business_idx"
+      ],
+      "reads": [
+        "n|tbl|public.knowledge_document",
+        "n|sch|public",
+        "n|col|public.knowledge_document.businessId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "knowledge_document"
+      ],
+      "writes": [
+        "s|fk|public.knowledge_document.knowledge_document_businessId_business_account_id_fkey",
+        "n|fk|public.knowledge_document.knowledge_document_businessId_business_account_id_fkey",
+        "e|fk|public.knowledge_document.knowledge_document_businessId_business_account_id_fkey",
+        "n|con|public.knowledge_document.knowledge_document_businessId_business_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.knowledge_document",
+        "n|sch|public",
+        "n|tbl|public.business_account",
+        "n|sch|public",
+        "n|col|public.knowledge_document.businessId",
+        "n|col|public.business_account.id",
+        "e|uniqueness|public.business_account.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "knowledge_document",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "businessId",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "title",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "content",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "source",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "createdAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "updatedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "knowledge_document_business_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "businessId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "knowledge_document_businessId_business_account_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "businessId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "business_account",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "knowledge_document_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
