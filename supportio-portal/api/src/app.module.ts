@@ -4,6 +4,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 
 import { AgentModule } from '@modules/agent/agent.module';
 import { BusinessModule } from '@modules/business/business.module';
+import { CallerProfileModule } from '@modules/caller_profile/caller-profile.module';
 import { KnowledgeModule } from '@modules/knowledge/knowledge.module';
 import { MessagingModule } from '@modules/messaging/messaging.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
@@ -35,6 +36,7 @@ import { SuccessResponseInterceptor } from '@shared/interceptors/success-respons
     AgentModule,
     KnowledgeModule,
     MessagingModule,
+    CallerProfileModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: IpThrottlerGuard },
