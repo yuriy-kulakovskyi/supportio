@@ -4,6 +4,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 
 import { AgentModule } from '@modules/agent/agent.module';
 import { BusinessModule } from '@modules/business/business.module';
+import { KnowledgeModule } from '@modules/knowledge/knowledge.module';
 import { MessagingModule } from '@modules/messaging/messaging.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
 import { TransactionsModule } from '@infrastructure/transactions/transactions.module';
@@ -32,6 +33,7 @@ import { SuccessResponseInterceptor } from '@shared/interceptors/success-respons
     BusinessModule,
     PhoneNumberModule,
     AgentModule,
+    KnowledgeModule,
     MessagingModule,
   ],
   providers: [

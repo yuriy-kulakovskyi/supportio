@@ -12,6 +12,7 @@ import {
   NotFoundError,
 } from '@shared/errors/domain.error';
 import { UpstreamUnavailableError } from '@shared/errors/upstream.error';
+import { isClientHttpError } from '@shared/helpers/client-http-error.helper';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -23,21 +24,24 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
-        : exception instanceof NotFoundError
-          ? HttpStatus.NOT_FOUND
-          : exception instanceof ConflictError
-            ? HttpStatus.CONFLICT
-            : exception instanceof DomainError
-              ? HttpStatus.BAD_REQUEST
-              : exception instanceof UpstreamUnavailableError
-                ? HttpStatus.BAD_GATEWAY
-                : HttpStatus.INTERNAL_SERVER_ERROR;
+        : isClientHttpError(exception)
+          ? exception.status
+          : exception instanceof NotFoundError
+            ? HttpStatus.NOT_FOUND
+            : exception instanceof ConflictError
+              ? HttpStatus.CONFLICT
+              : exception instanceof DomainError
+                ? HttpStatus.BAD_REQUEST
+                : exception instanceof UpstreamUnavailableError
+                  ? HttpStatus.BAD_GATEWAY
+                  : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const message =
       exception instanceof HttpException
         ? exception.getResponse()
         : exception instanceof DomainError ||
-            exception instanceof UpstreamUnavailableError
+            exception instanceof UpstreamUnavailableError ||
+            isClientHttpError(exception)
           ? exception.message
           : 'Internal server error';
 
