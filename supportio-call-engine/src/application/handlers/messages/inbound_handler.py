@@ -1,4 +1,4 @@
-"""The controller for messages from the portal: read one, run one use case.
+"""The handler for messages from the portal: read one, run one use case.
 
 The SQS consumer in the worker calls it with each message body; a request
 handler would do the same for HTTP.
@@ -9,12 +9,15 @@ from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 
+from src.application.handlers.messages.mapping import (
+    to_deactivate_command,
+    to_upsert_command,
+)
 from src.application.use_cases.deactivate_agent import DeactivateAgentUseCase
 from src.application.use_cases.upsert_agent_from_business import (
     UpsertAgentFromBusinessCommand,
     UpsertAgentFromBusinessUseCase,
 )
-from src.controllers.messages.mapping import to_deactivate_command, to_upsert_command
 from src.infrastructure.messaging.contract import (
     AgentUpserted,
     UnreadableMessageError,
