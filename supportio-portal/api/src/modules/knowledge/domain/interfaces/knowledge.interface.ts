@@ -1,3 +1,5 @@
+import { DocumentSyncStatus } from '@modules/knowledge/domain/constants/knowledge.constants';
+import { KnowledgeDocumentEntity } from '@modules/knowledge/domain/entities/knowledge-document.entity';
 import { DocumentBodyData } from '@modules/knowledge/domain/value_objects/document-body';
 
 export interface NewKnowledgeDocument extends DocumentBodyData {
@@ -21,4 +23,10 @@ export interface KnowledgeStatus {
   lastError: string | null;
   // An edit is newer than what the agents have, and is on its way.
   pending: boolean;
+}
+
+// A document as the business sees it: with whether its agents have it yet.
+export interface KnowledgeDocumentView {
+  document: KnowledgeDocumentEntity;
+  syncStatus: DocumentSyncStatus;
 }

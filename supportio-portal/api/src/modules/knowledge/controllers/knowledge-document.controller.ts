@@ -60,9 +60,10 @@ export class KnowledgeDocumentController {
   async listDocuments(
     @BusinessId() businessId: string,
   ): Promise<KnowledgeDocumentDto[]> {
-    const documents =
-      await this.listKnowledgeDocumentsUseCase.execute(businessId);
-    return documents.map(toKnowledgeDocumentDto);
+    const views = await this.listKnowledgeDocumentsUseCase.execute(businessId);
+    return views.map(({ document, syncStatus }) =>
+      toKnowledgeDocumentDto(document, syncStatus),
+    );
   }
 
   @Get(':id')
@@ -70,11 +71,12 @@ export class KnowledgeDocumentController {
     @BusinessId() businessId: string,
     @Param('id') documentId: string,
   ): Promise<KnowledgeDocumentDto> {
-    const document = await this.getKnowledgeDocumentUseCase.execute({
-      businessId,
-      documentId,
-    });
-    return toKnowledgeDocumentDto(document);
+    const { document, syncStatus } =
+      await this.getKnowledgeDocumentUseCase.execute({
+        businessId,
+        documentId,
+      });
+    return toKnowledgeDocumentDto(document, syncStatus);
   }
 
   @Patch(':id')

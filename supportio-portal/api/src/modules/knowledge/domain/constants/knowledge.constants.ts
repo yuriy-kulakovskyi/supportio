@@ -22,3 +22,9 @@ export const SNAPSHOT_TOO_LARGE_ERROR =
   'Your knowledge is over 20 MB, so the agents still use the previous version. Remove or shorten a document.';
 export const SNAPSHOT_SEND_ERROR =
   'Sending your knowledge to the agents failed. It is retried automatically.';
+
+// Whether a document has reached the agents: synced once a snapshot went
+// out after its last change, failed while the latest attempt failed,
+// pending until then.
+export const DOCUMENT_SYNC_STATUSES = ['synced', 'pending', 'failed'] as const;
+export type DocumentSyncStatus = (typeof DOCUMENT_SYNC_STATUSES)[number];
