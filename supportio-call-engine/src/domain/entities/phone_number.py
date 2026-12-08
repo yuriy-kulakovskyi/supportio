@@ -35,6 +35,27 @@ class PhoneNumber:
         """
         return replace(self, provider=provider, agent_id=agent_id)
 
+    def routed_by_business(
+        self,
+        *,
+        provider: str,
+        provider_sid: str | None,
+        label: str | None,
+        agent_id: uuid.UUID,
+    ) -> PhoneNumber:
+        """This number as the business service lists it for `agent_id`.
+
+        The business service bought the number, so its provider details are
+        the truth; is_active and created_at stay the engine's.
+        """
+        return replace(
+            self,
+            provider=provider,
+            provider_sid=provider_sid,
+            label=label,
+            agent_id=agent_id,
+        )
+
     def assign_to(self, agent_id: uuid.UUID) -> None:
         self.agent_id = agent_id
 

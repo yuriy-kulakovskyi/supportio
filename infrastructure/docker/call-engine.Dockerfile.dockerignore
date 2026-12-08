@@ -7,4 +7,7 @@
 !supportio-call-engine/src
 supportio-call-engine/src/tests
 **/__pycache__
+# A virtualenv someone made inside src/ would otherwise ride along (about 1 GB);
+# the image builds its own.
+**/.venv
 **/.DS_Store

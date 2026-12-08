@@ -11,6 +11,32 @@ from src.domain.value_objects.webhook_secret import hash_secret, secret_matches
 DEFAULT_SECRET_GRACE = timedelta(hours=1)
 
 
+@dataclass(frozen=True, slots=True)
+class AgentSnapshot:
+    """The agent as the business service (the portal) last saved it.
+
+    Everything the portal owns about the agent; what the engine owns (the
+    secret hashes, its own id, created_at) is not here.
+    """
+
+    external_id: str
+    vapi_assistant_id: str
+    business_id: BusinessSlug
+    name: str
+    description: str | None
+    system_prompt: str
+    greeting: str | None
+    voice: str
+    language: str
+    llm_model: str
+    temperature: float
+    max_call_duration: int
+    is_active: bool
+    # The portal's updatedAt: a message no newer than the last one applied
+    # is stale and dropped, which also makes redelivery harmless.
+    updated_at: datetime
+
+
 @dataclass(slots=True)
 class Agent:
     """A voice agent: its persona, model settings and call limits."""
@@ -108,6 +134,46 @@ class Agent:
             self.previous_webhook_secret_hash = self.webhook_secret_hash
             self.previous_secret_valid_until = now + grace
         self.webhook_secret_hash = hash_secret(raw)
+
+    @classmethod
+    def from_snapshot(cls, snapshot: AgentSnapshot, now: datetime) -> Agent:
+        """A new agent the business service created."""
+        agent = cls(name=snapshot.name, created_at=now)
+        agent.apply_snapshot(snapshot, now)
+        return agent
+
+    def is_stale(self, updated_at: datetime) -> bool:
+        """Whether a change from the business service is no newer than the
+        last one applied: redelivered, or overtaken by a later one."""
+        return (
+            self.source_updated_at is not None and updated_at <= self.source_updated_at
+        )
+
+    def apply_snapshot(self, snapshot: AgentSnapshot, now: datetime) -> None:
+        """Every field the business service owns takes its value; the rest
+        (id, created_at, the secret hashes) stays as it is."""
+        self.external_id = snapshot.external_id
+        self.vapi_assistant_id = snapshot.vapi_assistant_id
+        self.business_id = snapshot.business_id
+        self.name = snapshot.name
+        self.description = snapshot.description
+        self.system_prompt = snapshot.system_prompt
+        self.greeting = snapshot.greeting
+        self.voice = snapshot.voice
+        self.language = snapshot.language
+        self.llm_model = snapshot.llm_model
+        self.temperature = snapshot.temperature
+        self.max_call_duration = snapshot.max_call_duration
+        self.is_active = snapshot.is_active
+        self.source_updated_at = snapshot.updated_at
+        self.updated_at = now
+
+    def deactivated_by_business(self, updated_at: datetime, now: datetime) -> None:
+        """Deleted in the business service: it stops taking calls, but its
+        calls, cases and caller profiles stay."""
+        self.is_active = False
+        self.source_updated_at = updated_at
+        self.updated_at = now
 
     def deactivate(self) -> None:
         self.is_active = False

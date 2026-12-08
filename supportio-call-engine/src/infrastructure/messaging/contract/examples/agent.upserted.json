@@ -1,0 +1,31 @@
+{
+  "event_id": "6c7c64f8-6b9a-47d7-adbe-349bfcfda726",
+  "type": "agent.upserted",
+  "version": 1,
+  "occurred_at": "2026-12-07T14:04:39.768Z",
+  "payload": {
+    "external_id": "e04ff7ef-2aa1-41e0-81b8-293272bded77",
+    "vapi_assistant_id": "dca966b5-5c23-490d-9241-599e7ee94303",
+    "business_id": "684b9560-cd21-4ea2-ae14-b5107b470cda",
+    "name": "Front desk",
+    "description": "Front desk of the test business",
+    "system_prompt": "You answer calls for the business.",
+    "greeting": "Hi, this is the test line. How can I help?",
+    "voice": "vapi:Elliot",
+    "language": "en",
+    "llm_model": "openai/gpt-oss-120b",
+    "temperature": 0.7,
+    "max_call_duration": 600,
+    "is_active": true,
+    "phone_numbers": [
+      {
+        "number": "+12624042960",
+        "provider": "twilio",
+        "provider_sid": "PN11cab0f0c6197e1f6cdbbe2a7e7720e1",
+        "label": null
+      }
+    ],
+    "webhook_secret": "only-on-create-and-rotation-never-a-real-one",
+    "updated_at": "2026-12-07T13:20:23.644Z"
+  }
+}

@@ -53,6 +53,15 @@ class Settings(BaseSettings):
     # Warn when due work has waited this long: no worker, or one falling behind.
     outbox_stale_warning_seconds: int = 600
 
+    # Messages from the portal (agent changes), read by the worker. Unset,
+    # the worker does not read them and they wait on the queue. Credentials
+    # come from the standard AWS variables (the supportio-engine user).
+    sqs_inbound_queue_url: str | None = None
+    aws_region: str | None = None
+    # Long polling: a receive waits up to this long for a message, so an
+    # idle queue costs about one request every 20 seconds.
+    sqs_wait_seconds: int = 20
+
     # "ignore": a variable this service no longer reads, left behind in an
     # existing .env, must not stop it from starting.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
