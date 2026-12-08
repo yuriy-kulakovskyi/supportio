@@ -36,7 +36,9 @@ FROM python:3.15-slim AS runtime
 RUN useradd --create-home --uid 10001 app
 COPY --from=builder /app/infrastructure/tools/.venv /app/infrastructure/tools/.venv
 COPY --from=model /opt/hf /opt/hf
-COPY infrastructure/tools/pyproject.toml infrastructure/tools/uv.lock infrastructure/tools/alembic.ini /app/infrastructure/tools/
+# The runtime needs only alembic.ini: the venv is already built, and nothing
+# reads pyproject.toml or uv.lock once uv is gone.
+COPY infrastructure/tools/alembic.ini /app/infrastructure/tools/
 COPY supportio-call-engine/src /app/supportio-call-engine/src
 ENV PATH=/app/infrastructure/tools/.venv/bin:$PATH \
     HF_HOME=/opt/hf \
