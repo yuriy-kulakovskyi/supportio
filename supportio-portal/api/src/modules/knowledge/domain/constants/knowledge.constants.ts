@@ -11,3 +11,14 @@ export const BUSINESS_KNOWLEDGE_MAX_BYTES = 20 * 1024 * 1024;
 
 // How long a snapshot waits after an edit, so a burst of edits sends one.
 export const SNAPSHOT_DELAY_MS = 5_000;
+
+// Uploads in flight at once for one snapshot: enough to finish a large
+// knowledge base well inside the relay's 60-second hold on the message.
+export const SNAPSHOT_UPLOAD_CONCURRENCY = 8;
+
+// What the business sees in its knowledge status when a snapshot fails.
+// Never the underlying error: that can name buckets, keys or AWS accounts.
+export const SNAPSHOT_TOO_LARGE_ERROR =
+  'Your knowledge is over 20 MB, so the agents still use the previous version. Remove or shorten a document.';
+export const SNAPSHOT_SEND_ERROR =
+  'Sending your knowledge to the agents failed. It is retried automatically.';
