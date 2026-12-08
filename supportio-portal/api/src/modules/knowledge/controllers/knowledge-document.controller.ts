@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 
 import {
   type CreateKnowledgeDocumentDto,
@@ -9,7 +17,9 @@ import {
   toKnowledgeDocumentDto,
 } from '@modules/knowledge/application/handlers/presenters/knowledge-document.presenter';
 import { CreateKnowledgeDocumentUseCase } from '@modules/knowledge/application/usecases/create-knowledge-document.usecase';
+import { DeleteKnowledgeDocumentUseCase } from '@modules/knowledge/application/usecases/delete-knowledge-document.usecase';
 import { GetKnowledgeDocumentUseCase } from '@modules/knowledge/application/usecases/get-knowledge-document.usecase';
+import { ListKnowledgeDocumentsUseCase } from '@modules/knowledge/application/usecases/list-knowledge-documents.usecase';
 import { BusinessId } from '@presentation/decorators/business-id.decorator';
 import { AuthGuard } from '@presentation/guards/auth.guard';
 import { BusinessThrottlerGuard } from '@presentation/guards/business-throttler.guard';
@@ -22,6 +32,8 @@ export class KnowledgeDocumentController {
   constructor(
     private readonly createKnowledgeDocumentUseCase: CreateKnowledgeDocumentUseCase,
     private readonly getKnowledgeDocumentUseCase: GetKnowledgeDocumentUseCase,
+    private readonly listKnowledgeDocumentsUseCase: ListKnowledgeDocumentsUseCase,
+    private readonly deleteKnowledgeDocumentUseCase: DeleteKnowledgeDocumentUseCase,
   ) {}
 
   @Post()
@@ -37,12 +49,34 @@ export class KnowledgeDocumentController {
     return toKnowledgeDocumentDto(document);
   }
 
+  @Get()
+  async listDocuments(
+    @BusinessId() businessId: string,
+  ): Promise<KnowledgeDocumentDto[]> {
+    const documents =
+      await this.listKnowledgeDocumentsUseCase.execute(businessId);
+    return documents.map(toKnowledgeDocumentDto);
+  }
+
   @Get(':id')
   async getDocument(
     @BusinessId() businessId: string,
     @Param('id') documentId: string,
   ): Promise<KnowledgeDocumentDto> {
     const document = await this.getKnowledgeDocumentUseCase.execute({
+      businessId,
+      documentId,
+    });
+    return toKnowledgeDocumentDto(document);
+  }
+
+  // The document as it was deleted, so the client can still show what went.
+  @Delete(':id')
+  async deleteDocument(
+    @BusinessId() businessId: string,
+    @Param('id') documentId: string,
+  ): Promise<KnowledgeDocumentDto> {
+    const document = await this.deleteKnowledgeDocumentUseCase.execute({
       businessId,
       documentId,
     });

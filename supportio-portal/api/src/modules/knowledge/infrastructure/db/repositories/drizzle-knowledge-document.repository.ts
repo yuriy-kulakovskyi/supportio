@@ -22,7 +22,6 @@ function live(businessId: string) {
   );
 }
 
-
 export class DrizzleKnowledgeDocumentRepository extends KnowledgeDocumentRepository {
   constructor(private readonly db: NodePgDatabase) {
     super();
@@ -78,4 +77,3 @@ export class DrizzleKnowledgeDocumentRepository extends KnowledgeDocumentReposit
       .onConflictDoUpdate({ target: knowledgeDocuments.id, set: row });
   }
 }
-

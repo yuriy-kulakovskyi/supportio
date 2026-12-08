@@ -14,6 +14,10 @@ export class KnowledgeDocumentService {
     return this.documents.findById(id, businessId);
   }
 
+  findByBusiness(businessId: string): Promise<KnowledgeDocumentEntity[]> {
+    return this.documents.findByBusiness(businessId);
+  }
+
   save(document: KnowledgeDocumentEntity): Promise<void> {
     return this.documents.save(document);
   }
