@@ -16,4 +16,13 @@ export class KnowledgeSnapshotEntity {
   public isStale(messageRequestedAt: Date): boolean {
     return messageRequestedAt.getTime() < this.requestedAt.getTime();
   }
+
+  // A snapshot's time is taken after the edit that asked for it, so the
+  // agents are behind exactly while the latest edit is newer than it.
+  public get isPending(): boolean {
+    return (
+      this.lastSnapshotAt === null ||
+      this.requestedAt.getTime() > this.lastSnapshotAt.getTime()
+    );
+  }
 }

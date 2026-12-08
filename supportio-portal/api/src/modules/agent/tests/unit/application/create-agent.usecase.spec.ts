@@ -18,6 +18,8 @@ import {
   PhoneNumberNotFoundError,
 } from '@modules/phone_number/domain/errors/phone-number.errors';
 import { InMemoryPhoneNumberRepository } from '@modules/phone_number/tests/fakes/in-memory-phone-number.repository';
+import { KnowledgeSnapshotService } from '@modules/knowledge/application/services/knowledge-snapshot.service';
+import { InMemoryKnowledgeSnapshotRepository } from '@modules/knowledge/tests/fakes/in-memory-knowledge-snapshot.repository';
 import { OutboxService } from '@modules/messaging/application/services/outbox.service';
 import { InMemoryOutboxRepository } from '@modules/messaging/tests/fakes/in-memory-outbox.repository';
 import { TransactionRunner } from '@shared/transactions/transaction-runner';
@@ -36,6 +38,7 @@ describe('CreateAgentUseCase', () => {
   let agents: InMemoryAgentRepository;
   let phoneNumbers: InMemoryPhoneNumberRepository;
   let assistants: FakeAssistantRepository;
+  let knowledgeSnapshots: InMemoryKnowledgeSnapshotRepository;
   let outbox: InMemoryOutboxRepository;
   let useCase: CreateAgentUseCase;
 
@@ -68,11 +71,13 @@ describe('CreateAgentUseCase', () => {
     phoneNumbers = new InMemoryPhoneNumberRepository();
     assistants = new FakeAssistantRepository();
     outbox = new InMemoryOutboxRepository();
+    knowledgeSnapshots = new InMemoryKnowledgeSnapshotRepository();
     useCase = new CreateAgentUseCase(
       new AgentService(agents),
       new AssistantService(assistants),
       new PhoneNumberService(phoneNumbers),
       new OutboxService(outbox),
+      new KnowledgeSnapshotService(knowledgeSnapshots),
       new TransactionService(new PassThroughRunner()),
     );
     await rent('pn_1', '+14155550001');
@@ -201,9 +206,9 @@ describe('CreateAgentUseCase', () => {
   it('tells the engine about the new agent, with its webhook secret', async () => {
     const agent = await create();
 
-    const [message] = outbox.rows;
-    expect(outbox.rows).toHaveLength(1);
-    expect(message.type).toBe('agent.upserted');
+    const upserted = outbox.rows.filter((m) => m.type === 'agent.upserted');
+    expect(upserted).toHaveLength(1);
+    const [message] = upserted;
     expect(message.payload).toMatchObject({
       external_id: agent.id,
       vapi_assistant_id: 'asst_1',
@@ -216,10 +221,25 @@ describe('CreateAgentUseCase', () => {
     expect(message.payload).not.toHaveProperty('webhook_secret');
   });
 
+  it('sends the business’s knowledge after the agent', async () => {
+    await create();
+
+    expect(outbox.rows.map((m) => m.type)).toEqual([
+      'agent.upserted',
+      'knowledge.snapshot',
+    ]);
+    expect(outbox.rows[1].payload).toEqual({
+      business_id: 'usr_1',
+      requested_at: NOW.toISOString(),
+    });
+    expect((await knowledgeSnapshots.find('usr_1'))?.requestedAt).toEqual(NOW);
+  });
+
   it('tells the engine nothing when Vapi fails', async () => {
     assistants.failCreate = true;
 
     await expect(create()).rejects.toThrow(AgentNotLiveError);
     expect(outbox.rows).toHaveLength(0);
+    await expect(knowledgeSnapshots.find('usr_1')).resolves.toBeNull();
   });
 });

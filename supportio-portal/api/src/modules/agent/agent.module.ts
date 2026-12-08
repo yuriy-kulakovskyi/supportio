@@ -19,14 +19,16 @@ import { DrizzleAgentRepository } from '@modules/agent/infrastructure/db/reposit
 import { AgentRepository } from '@modules/agent/infrastructure/repositories/agent.repository';
 import { AssistantRepository } from '@modules/agent/infrastructure/repositories/assistant.repository';
 import { VapiAssistantRepository } from '@modules/agent/infrastructure/vapi/vapi-assistant.repository';
+import { KnowledgeModule } from '@modules/knowledge/knowledge.module';
 import { MessagingModule } from '@modules/messaging/messaging.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
 
 @Module({
   // HttpModule backs the AuthGuard and the Vapi adapter; PhoneNumberModule
   // lets a create check that the number is the business's and still rented;
-  // MessagingModule carries the snapshots to the call engine.
-  imports: [HttpModule, PhoneNumberModule, MessagingModule],
+  // MessagingModule carries the snapshots to the call engine;
+  // KnowledgeModule lets a new agent request the business's knowledge.
+  imports: [HttpModule, PhoneNumberModule, MessagingModule, KnowledgeModule],
   controllers: [AgentController],
   providers: [
     {

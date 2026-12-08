@@ -14,6 +14,8 @@ import {
   PhoneNumberTakenError,
 } from '@modules/agent/domain/errors/agent.errors';
 import { NewAgent } from '@modules/agent/domain/interfaces/agent.interface';
+import { knowledgeSnapshotMessage } from '@modules/knowledge/application/handlers/messages/knowledge-snapshot.message';
+import { KnowledgeSnapshotService } from '@modules/knowledge/application/services/knowledge-snapshot.service';
 import { OutboxService } from '@modules/messaging/application/services/outbox.service';
 import { PhoneNumberService } from '@modules/phone_number/application/services/phone-number.service';
 import {
@@ -34,6 +36,7 @@ export class CreateAgentUseCase {
     private readonly assistants: AssistantService,
     private readonly phoneNumbers: PhoneNumberService,
     private readonly outbox: OutboxService,
+    private readonly knowledgeSnapshots: KnowledgeSnapshotService,
     private readonly transactions: TransactionService,
   ) {}
 
@@ -81,8 +84,10 @@ export class CreateAgentUseCase {
       }
 
       // One commit: the engine hears of the agent only once it is stored
-      // as live.
+      // as live. The business's knowledge follows it, so a first agent
+      // answers from the knowledge written before it existed.
       await this.transactions.run(async () => {
+        const now = new Date();
         await this.agents.save(agent);
         await this.outbox.enqueue(
           {
@@ -92,7 +97,12 @@ export class CreateAgentUseCase {
               ? { webhook_secret: webhookSecret }
               : undefined,
           },
-          new Date(),
+          now,
+        );
+        await this.knowledgeSnapshots.request(agent.businessId, now);
+        await this.outbox.enqueue(
+          knowledgeSnapshotMessage(agent.businessId, now),
+          now,
         );
       });
       return agent;
