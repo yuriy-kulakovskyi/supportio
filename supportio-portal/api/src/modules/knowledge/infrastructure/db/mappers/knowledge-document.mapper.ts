@@ -15,6 +15,7 @@ export function toEntity(row: KnowledgeDocumentRow): KnowledgeDocumentEntity {
     }),
     row.createdAt,
     row.updatedAt,
+    row.deletedAt,
   );
 }
 
@@ -27,5 +28,6 @@ export function toRow(document: KnowledgeDocumentEntity): KnowledgeDocumentRow {
     source: document.body.source,
     createdAt: document.createdAt,
     updatedAt: document.updatedAt,
+    deletedAt: document.deletedAt,
   };
 }

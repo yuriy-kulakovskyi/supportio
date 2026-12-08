@@ -10,6 +10,12 @@ export class KnowledgeDocumentNotFoundError extends NotFoundError {
   }
 }
 
+export class KnowledgeDocumentAlreadyDeletedError extends DomainError {
+  constructor() {
+    super('Knowledge document is already deleted.');
+  }
+}
+
 export class KnowledgeTooLargeError extends DomainError {
   constructor() {
     super(

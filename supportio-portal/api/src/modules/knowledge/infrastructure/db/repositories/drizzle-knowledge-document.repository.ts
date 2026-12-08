@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { knowledgeDocuments } from '@drizzle/db/schema';
@@ -13,6 +13,15 @@ import { KnowledgeDocumentRepository } from '@modules/knowledge/infrastructure/r
 // The id column is a uuid: anything else can't exist, and Postgres would
 // reject it with an error instead of finding nothing.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// The business's documents that are not deleted: every read but a restore.
+function live(businessId: string) {
+  return and(
+    eq(knowledgeDocuments.businessId, businessId),
+    isNull(knowledgeDocuments.deletedAt),
+  );
+}
+
 
 export class DrizzleKnowledgeDocumentRepository extends KnowledgeDocumentRepository {
   constructor(private readonly db: NodePgDatabase) {
@@ -32,10 +41,21 @@ export class DrizzleKnowledgeDocumentRepository extends KnowledgeDocumentReposit
         and(
           eq(knowledgeDocuments.id, id),
           eq(knowledgeDocuments.businessId, businessId),
+          isNull(knowledgeDocuments.deletedAt),
         ),
       )
       .limit(1);
     return row ? toEntity(row) : null;
+  }
+
+  async findByBusiness(businessId: string): Promise<KnowledgeDocumentEntity[]> {
+    const rows = await currentDb(this.db)
+      .select()
+      .from(knowledgeDocuments)
+      .where(live(businessId))
+      // The id breaks ties, so documents created together keep a stable order.
+      .orderBy(desc(knowledgeDocuments.createdAt), desc(knowledgeDocuments.id));
+    return rows.map(toEntity);
   }
 
   async totalBytes(businessId: string): Promise<number> {
@@ -46,7 +66,7 @@ export class DrizzleKnowledgeDocumentRepository extends KnowledgeDocumentReposit
         total: sql<string>`coalesce(sum(octet_length(${knowledgeDocuments.content})), 0)`,
       })
       .from(knowledgeDocuments)
-      .where(eq(knowledgeDocuments.businessId, businessId));
+      .where(live(businessId));
     return Number(total);
   }
 
@@ -58,3 +78,4 @@ export class DrizzleKnowledgeDocumentRepository extends KnowledgeDocumentReposit
       .onConflictDoUpdate({ target: knowledgeDocuments.id, set: row });
   }
 }
+

@@ -1,5 +1,8 @@
 import { KnowledgeDocumentEntity } from '@modules/knowledge/domain/entities/knowledge-document.entity';
-import { InvalidKnowledgeDocumentError } from '@modules/knowledge/domain/errors/knowledge.errors';
+import {
+  InvalidKnowledgeDocumentError,
+  KnowledgeDocumentAlreadyDeletedError,
+} from '@modules/knowledge/domain/errors/knowledge.errors';
 import { NewKnowledgeDocument } from '@modules/knowledge/domain/interfaces/knowledge.interface';
 
 const NOW = new Date('2026-12-08T10:00:00Z');
@@ -29,6 +32,8 @@ describe('KnowledgeDocumentEntity', () => {
     expect(doc.body.source).toBe('faq.md');
     expect(doc.createdAt).toBe(NOW);
     expect(doc.updatedAt).toBe(NOW);
+    expect(doc.deletedAt).toBeNull();
+    expect(doc.isDeleted).toBe(false);
   });
 
   it('rejects an invalid body', () => {
@@ -64,6 +69,30 @@ describe('KnowledgeDocumentEntity', () => {
       );
       expect(doc.body.content).toBe('We open at 9.');
       expect(doc.updatedAt).toBe(NOW);
+    });
+  });
+
+  describe('delete', () => {
+    it('sets deletedAt, moves updatedAt and keeps the content', () => {
+      const doc = create();
+
+      doc.delete(LATER);
+
+      expect(doc.deletedAt).toBe(LATER);
+      expect(doc.isDeleted).toBe(true);
+      expect(doc.updatedAt).toBe(LATER);
+      expect(doc.createdAt).toBe(NOW);
+      expect(doc.body.content).toBe('We open at 9.');
+    });
+
+    it('happens once', () => {
+      const doc = create();
+      doc.delete(NOW);
+
+      expect(() => doc.delete(LATER)).toThrow(
+        KnowledgeDocumentAlreadyDeletedError,
+      );
+      expect(doc.deletedAt).toBe(NOW);
     });
   });
 });

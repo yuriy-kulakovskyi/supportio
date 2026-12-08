@@ -92,8 +92,15 @@ export const knowledgeDocuments = pgTable(
     source: varchar({ length: 255 }),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
+    // Deleted documents stay, so they can be restored or audited later.
+    deletedAt: timestamp({ withTimezone: true }),
   },
-  (table) => [index('knowledge_document_business_idx').on(table.businessId)],
+  (table) => [
+    // Every read is the business's live documents, so only they are indexed.
+    index('knowledge_document_business_idx')
+      .on(table.businessId)
+      .where(sql`${table.deletedAt} IS NULL`),
+  ],
 );
 
 // Messages to the call engine, written in the same transaction as the change

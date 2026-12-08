@@ -1,3 +1,4 @@
+import { KnowledgeDocumentAlreadyDeletedError } from '@modules/knowledge/domain/errors/knowledge.errors';
 import {
   KnowledgeDocumentChanges,
   NewKnowledgeDocument,
@@ -13,6 +14,8 @@ export class KnowledgeDocumentEntity {
     private documentBody: DocumentBody,
     public readonly createdAt: Date,
     private updateDate: Date,
+    // Deleted documents are kept, so they can be restored or audited later.
+    private deletionDate: Date | null,
   ) {}
 
   public static create(
@@ -25,6 +28,7 @@ export class KnowledgeDocumentEntity {
       new DocumentBody(data),
       now,
       now,
+      null,
     );
   }
 
@@ -42,11 +46,29 @@ export class KnowledgeDocumentEntity {
     this.updateDate = now;
   }
 
+  // Once: the row stays, but the document leaves the business's knowledge
+  // and its next snapshot.
+  public delete(now: Date): void {
+    if (this.isDeleted) {
+      throw new KnowledgeDocumentAlreadyDeletedError();
+    }
+    this.deletionDate = now;
+    this.updateDate = now;
+  }
+
   public get body(): DocumentBody {
     return this.documentBody;
   }
 
   public get updatedAt(): Date {
     return this.updateDate;
+  }
+
+  public get deletedAt(): Date | null {
+    return this.deletionDate;
+  }
+
+  public get isDeleted(): boolean {
+    return this.deletionDate !== null;
   }
 }

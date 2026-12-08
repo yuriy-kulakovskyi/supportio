@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f9365331-c659-4b14-8c70-41b6a0cec2fb",
+  "prevIds": [
+    "e624f367-43c0-45ed-b757-367e3185ff9d"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "knowledge_document",
+        "deletedAt"
+      ],
+      "writes": [
+        "s|col|public.knowledge_document.deletedAt",
+        "n|col|public.knowledge_document.deletedAt",
+        "e|col|public.knowledge_document.deletedAt"
+      ],
+      "reads": [
+        "n|tbl|public.knowledge_document",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "knowledge_document",
+        "knowledge_document_business_idx"
+      ],
+      "writes": [
+        "s|idx|public.knowledge_document_business_idx",
+        "n|idx|public.knowledge_document_business_idx",
+        "e|idx|public.knowledge_document_business_idx",
+        "n|rel|public.knowledge_document_business_idx"
+      ],
+      "reads": [
+        "n|tbl|public.knowledge_document",
+        "n|sch|public",
+        "n|col|public.knowledge_document.businessId"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "7bd9437d204d829f"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "knowledge_document",
+        "name": "deletedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"knowledge_document_business_idx\"]",
+      "set": {
+        "where": "\"deletedAt\" IS NULL"
+      }
+    }
+  ]
+}
