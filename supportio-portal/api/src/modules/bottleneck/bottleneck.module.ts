@@ -24,7 +24,7 @@ import { MessagingModule } from '@modules/messaging/messaging.module';
     BottleneckService,
     ListBottlenecksUseCase,
     DeleteBottleneckUseCase,
-    GetBottleneckUseCase
+    GetBottleneckUseCase,
   ],
   // The call module stores each call's resolved cases through the service.
   exports: [BottleneckService],

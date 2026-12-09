@@ -1,5 +1,6 @@
 import { BottleneckService } from '@modules/bottleneck/application/services/bottleneck.service';
 import { DeleteBottleneckUseCase } from '@modules/bottleneck/application/usecases/delete-bottleneck.usecase';
+import { GetBottleneckUseCase } from '@modules/bottleneck/application/usecases/get-bottleneck.usecase';
 import { ListBottlenecksUseCase } from '@modules/bottleneck/application/usecases/list-bottlenecks.usecase';
 import { BottleneckEntity } from '@modules/bottleneck/domain/entities/bottleneck.entity';
 import {
@@ -55,6 +56,7 @@ describe('Reviewing resolved cases', () => {
   let outbox: InMemoryOutboxRepository;
   let list: ListBottlenecksUseCase;
   let remove: DeleteBottleneckUseCase;
+  let get: GetBottleneckUseCase;
 
   const add = (...entities: BottleneckEntity[]) =>
     entities.forEach((b) => repo.rows.set(b.id, b));
@@ -70,6 +72,7 @@ describe('Reviewing resolved cases', () => {
     outbox = new InMemoryOutboxRepository();
     const service = new BottleneckService(repo);
     list = new ListBottlenecksUseCase(service);
+    get = new GetBottleneckUseCase(service);
     remove = new DeleteBottleneckUseCase(
       service,
       new OutboxService(outbox),
@@ -132,6 +135,39 @@ describe('Reviewing resolved cases', () => {
       await expect(listed({ cursor: 'nope' })).rejects.toThrow(
         InvalidBottleneckCursorError,
       );
+    });
+  });
+
+  describe('one case', () => {
+    it("returns the business's case", async () => {
+      const b = bottleneck(at(9));
+      add(b);
+
+      await expect(
+        get.execute({ businessId: BUSINESS, bottleneckId: b.id }),
+      ).resolves.toBe(b);
+    });
+
+    it('hides a deleted case', async () => {
+      const b = bottleneck(at(9));
+      add(b);
+      await remove.execute({ businessId: BUSINESS, bottleneckId: b.id });
+
+      await expect(
+        get.execute({ businessId: BUSINESS, bottleneckId: b.id }),
+      ).rejects.toThrow(BottleneckNotFoundError);
+    });
+
+    it("hides another business's case and unknown ids", async () => {
+      const b = bottleneck(at(9), { businessId: 'usr_2' });
+      add(b);
+
+      await expect(
+        get.execute({ businessId: BUSINESS, bottleneckId: b.id }),
+      ).rejects.toThrow(BottleneckNotFoundError);
+      await expect(
+        get.execute({ businessId: BUSINESS, bottleneckId: 'nope' }),
+      ).rejects.toThrow(BottleneckNotFoundError);
     });
   });
 

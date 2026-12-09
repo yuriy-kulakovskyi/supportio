@@ -13,7 +13,9 @@ import {
   listBottlenecksSchema,
 } from '@modules/bottleneck/application/handlers/dto/list-bottlenecks.dto';
 import {
+  BottleneckDto,
   BottleneckPageDto,
+  toBottleneckDto,
   toBottleneckPageDto,
 } from '@modules/bottleneck/application/handlers/presenters/bottleneck.presenter';
 import { DeleteBottleneckUseCase } from '@modules/bottleneck/application/usecases/delete-bottleneck.usecase';
@@ -33,7 +35,7 @@ export class BottleneckController {
   constructor(
     private readonly listBottlenecksUseCase: ListBottlenecksUseCase,
     private readonly deleteBottleneckUseCase: DeleteBottleneckUseCase,
-    private readonly getBottleneckUseCase: GetBottleneckUseCase
+    private readonly getBottleneckUseCase: GetBottleneckUseCase,
   ) {}
 
   @Get()
@@ -52,10 +54,14 @@ export class BottleneckController {
   @Get(':id')
   async getBottleneck(
     @BusinessId() businessId: string,
-    @Param('id') bottleneckId: string
-  ) {
-    await this.getBottleneckUseCase.execute(bottleneckId, businessId)
-  }  
+    @Param('id') bottleneckId: string,
+  ): Promise<BottleneckDto> {
+    const bottleneck = await this.getBottleneckUseCase.execute({
+      businessId,
+      bottleneckId,
+    });
+    return toBottleneckDto(bottleneck);
+  }
 
   // 204 every time, also when it was deleted already.
   @Delete(':id')
