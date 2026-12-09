@@ -11,14 +11,15 @@ import { IUserResponse } from '@shared/interfaces/user/user.interface';
 export class BusinessThrottlerGuard extends NamedThrottlerGuard {
   protected readonly throttlerName = BUSINESS_THROTTLER;
 
-  protected async getTracker(req: {
-    user?: IUserResponse['user'];
-  }): Promise<string> {
+  // Nothing to await, but the base class's contract is a Promise.
+  protected getTracker(req: { user?: IUserResponse['user'] }): Promise<string> {
     const businessId = req.user?.user_id;
     // A route without AuthGuard in front is a wiring bug, not a client error.
     if (!businessId) {
-      throw new Error('BusinessThrottlerGuard must run after AuthGuard.');
+      return Promise.reject(
+        new Error('BusinessThrottlerGuard must run after AuthGuard.'),
+      );
     }
-    return businessId;
+    return Promise.resolve(businessId);
   }
 }
