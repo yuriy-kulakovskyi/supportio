@@ -10,7 +10,6 @@ from datetime import datetime, timedelta
 
 from src.domain.entities.agent import Agent
 from src.domain.entities.bottleneck import (
-    SOURCE_BUSINESS,
     Bottleneck,
     BottleneckMatch,
 )
@@ -250,17 +249,6 @@ class FakeBottleneckRepository(BottleneckRepository):
         self.bottlenecks = [b for b in self.bottlenecks if b.call_id != call_id]
         self.bottlenecks.extend(bottlenecks)
         return bottlenecks
-
-    async def replace_business_cases(
-        self, business_id: BusinessSlug, cases: list[Bottleneck]
-    ) -> list[Bottleneck]:
-        self.bottlenecks = [
-            b
-            for b in self.bottlenecks
-            if not (b.business_id == business_id and b.source == SOURCE_BUSINESS)
-        ]
-        self.bottlenecks.extend(cases)
-        return cases
 
     async def search(
         self,

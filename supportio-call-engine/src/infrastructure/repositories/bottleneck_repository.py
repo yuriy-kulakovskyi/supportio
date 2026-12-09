@@ -23,16 +23,6 @@ class BottleneckRepository(ABC):
         """
 
     @abstractmethod
-    async def replace_business_cases(
-        self, business_id: BusinessSlug, cases: list[Bottleneck]
-    ) -> list[Bottleneck]:
-        """Swap the cases the business entered itself, atomically.
-
-        Only rows with `source='business'` of that business are replaced; the
-        cases its agents learned on calls are left alone.
-        """
-
-    @abstractmethod
     async def search(
         self,
         *,

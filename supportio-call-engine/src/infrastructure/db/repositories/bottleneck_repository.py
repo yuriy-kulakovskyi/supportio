@@ -4,7 +4,6 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.bottleneck import (
-    SOURCE_BUSINESS,
     Bottleneck,
     BottleneckMatch,
 )
@@ -49,31 +48,6 @@ class SqlAlchemyBottleneckRepository(BottleneckRepository):
                 delete(BottleneckModel).where(BottleneckModel.call_id == call_id)
             )
             return await self._write(bottlenecks)
-
-    async def replace_business_cases(
-        self, business_id: BusinessSlug, cases: list[Bottleneck]
-    ) -> list[Bottleneck]:
-        if not business_id:
-            # Same reason as `call_id` above: an empty business would quietly
-            # clear nothing instead of the rows it was meant to.
-            raise ValueError("business_id is required")
-        if any(
-            case.source != SOURCE_BUSINESS or case.business_id != business_id
-            for case in cases
-        ):
-            raise ValueError("every case must be this business's own")
-
-        # One savepoint, for the same reason as `replace_for_call`. Only the
-        # business's own rows are cleared: what its agents learned on calls
-        # is never touched by a new list from the business.
-        async with self._session.begin_nested():
-            await self._session.execute(
-                delete(BottleneckModel).where(
-                    BottleneckModel.business_id == str(business_id),
-                    BottleneckModel.source == SOURCE_BUSINESS,
-                )
-            )
-            return await self._write(cases)
 
     async def search(
         self,

@@ -53,9 +53,6 @@ class FakeBottleneckRepository(BottleneckRepository):
     async def replace_for_call(self, call_id, bottlenecks):
         raise NotImplementedError
 
-    async def replace_business_cases(self, business_id, cases):
-        raise NotImplementedError
-
     async def search(self, *, business_id, agent_id, query_embedding, limit=3):
         raise NotImplementedError
 
