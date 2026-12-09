@@ -31,6 +31,7 @@ explicit = true
 
 [dependency-groups]
 dev = [
+    "moto[sqs]>=5.2.7",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
