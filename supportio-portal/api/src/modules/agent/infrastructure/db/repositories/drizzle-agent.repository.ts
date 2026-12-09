@@ -36,6 +36,17 @@ export class DrizzleAgentRepository extends AgentRepository {
     return row ? toEntity(row) : null;
   }
 
+  async belongsTo(id: string, businessId: string): Promise<boolean> {
+    if (!UUID.test(id)) return false;
+
+    const [row] = await currentDb(this.db)
+      .select({ id: agents.id })
+      .from(agents)
+      .where(and(eq(agents.id, id), eq(agents.businessId, businessId)))
+      .limit(1);
+    return row !== undefined;
+  }
+
   async findByBusiness(businessId: string): Promise<AgentEntity[]> {
     const rows = await currentDb(this.db)
       .select()

@@ -57,5 +57,7 @@ import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
     DeleteAgentUseCase,
     AgentSecretSwitchHandler,
   ],
+  // The call module checks that a call's agent is the business's.
+  exports: [AgentService],
 })
 export class AgentModule {}

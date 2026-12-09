@@ -11,6 +11,10 @@ export class AgentService {
     return this.agents.findById(id, businessId);
   }
 
+  belongsTo(id: string, businessId: string): Promise<boolean> {
+    return this.agents.belongsTo(id, businessId);
+  }
+
   findByBusiness(businessId: string): Promise<AgentEntity[]> {
     return this.agents.findByBusiness(businessId);
   }

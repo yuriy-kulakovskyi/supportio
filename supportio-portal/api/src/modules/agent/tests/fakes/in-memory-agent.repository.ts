@@ -10,6 +10,10 @@ export class InMemoryAgentRepository extends AgentRepository {
     return Promise.resolve(live ? row : null);
   }
 
+  belongsTo(id: string, businessId: string): Promise<boolean> {
+    return Promise.resolve(this.rows.get(id)?.businessId === businessId);
+  }
+
   findByBusiness(businessId: string): Promise<AgentEntity[]> {
     const live = [...this.rows.values()]
       .filter((row) => row.businessId === businessId && !row.deletedAt)
