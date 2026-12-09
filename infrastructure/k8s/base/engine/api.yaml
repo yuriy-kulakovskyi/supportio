@@ -64,13 +64,14 @@ spec:
             # OpenAPI pages stay off.
             - name: EXPOSE_INTERNAL_ENDPOINTS
               value: "false"
-          # The model loads before the app serves; allow it up to 2 minutes.
+          # The model loads before the app serves: seconds alone, but minutes
+          # on a cold start with every pod loading at once. Allow 5 minutes.
           startupProbe:
             httpGet:
               path: /health
               port: http
             periodSeconds: 5
-            failureThreshold: 24
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /health
