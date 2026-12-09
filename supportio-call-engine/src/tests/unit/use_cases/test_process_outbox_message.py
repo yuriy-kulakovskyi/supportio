@@ -10,6 +10,7 @@ from src.domain.entities.outbox_message import (
     EVENT_CALL_RECORDED,
     JOB_EXTRACT_BOTTLENECKS,
     KIND_EVENT,
+    RESULT_DEFERRED,
     RESULT_DONE,
     RESULT_FAILED,
     RESULT_RETRY,
@@ -184,3 +185,51 @@ async def test_a_malformed_agent_or_business_is_not_bound_and_not_an_error():
     assert outcome.result == RESULT_DONE
     assert world.log_context.agent_ids == []
     assert world.log_context.business_ids == []
+
+
+async def test_an_event_waits_for_the_jobs_of_its_call_without_using_an_attempt():
+    world = OutboxWorld(
+        [StubJob(failing=True)],
+        [StubEventBuilder(EVENT_CALL_RECORDED, {"call_id": "c-1"})],
+    )
+    job_id = await world.add_job(JOB_EXTRACT_BOTTLENECKS, dedupe_key="c-1")
+    event_id = await world.add_event(EVENT_CALL_RECORDED, dedupe_key="c-1")
+    # The job failed once and waits for its retry: still unfinished.
+    await world.process_use_case().execute(await world.claim_one())
+
+    outcome = await world.process_use_case().execute(await world.claim_one(KIND_EVENT))
+
+    assert outcome.result == RESULT_DEFERRED
+    assert world.publisher.published == []
+    event = world.stored(event_id)
+    assert (event.status, event.attempts) == (STATUS_PENDING, 0)
+    assert event.available_at == NOW + timedelta(seconds=30)
+    assert world.stored(job_id).status == STATUS_PENDING
+
+
+async def test_an_event_goes_out_once_its_jobs_failed_for_good():
+    world = OutboxWorld(
+        [StubJob(failing=True)],
+        [StubEventBuilder(EVENT_CALL_RECORDED, {"call_id": "c-1"})],
+        max_attempts=1,
+    )
+    await world.add_job(JOB_EXTRACT_BOTTLENECKS, dedupe_key="c-1")
+    event_id = await world.add_event(EVENT_CALL_RECORDED, dedupe_key="c-1")
+    await world.process_use_case().execute(await world.claim_one())
+
+    outcome = await world.process_use_case().execute(await world.claim_one(KIND_EVENT))
+
+    assert outcome.result == RESULT_DONE
+    assert [e.event_id for e in world.publisher.published] == [event_id]
+
+
+async def test_jobs_of_another_call_do_not_hold_an_event_back():
+    world = OutboxWorld(
+        [StubJob()], [StubEventBuilder(EVENT_CALL_RECORDED, {"call_id": "c-1"})]
+    )
+    await world.add_job(JOB_EXTRACT_BOTTLENECKS, dedupe_key="c-2")
+    await world.add_event(EVENT_CALL_RECORDED, dedupe_key="c-1")
+
+    outcome = await world.process_use_case().execute(await world.claim_one(KIND_EVENT))
+
+    assert outcome.result == RESULT_DONE

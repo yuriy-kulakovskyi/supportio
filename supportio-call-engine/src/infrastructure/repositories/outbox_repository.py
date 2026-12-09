@@ -41,6 +41,15 @@ class OutboxRepository(ABC):
         """Back to pending, not to be picked up before `available_at`."""
 
     @abstractmethod
+    async def defer(self, message_id: uuid.UUID, *, available_at: datetime) -> None:
+        """Back to pending until `available_at`, the attempt it counted
+        undone: waiting for other work is not a failure."""
+
+    @abstractmethod
+    async def has_unfinished_jobs(self, dedupe_key: str) -> bool:
+        """Whether a job with this dedupe key is still pending or processing."""
+
+    @abstractmethod
     async def mark_failed(
         self, message_id: uuid.UUID, *, error: str, now: datetime
     ) -> None:

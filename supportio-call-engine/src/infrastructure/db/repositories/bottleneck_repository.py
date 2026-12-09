@@ -137,6 +137,14 @@ class SqlAlchemyBottleneckRepository(BottleneckRepository):
         )
         return [mappers.bottleneck_to_entity(model) for model in result]
 
+    async def list_for_call(self, call_id: uuid.UUID) -> list[Bottleneck]:
+        result = await self._session.scalars(
+            select(BottleneckModel)
+            .where(BottleneckModel.call_id == call_id)
+            .order_by(BottleneckModel.created_at, BottleneckModel.id)
+        )
+        return [mappers.bottleneck_to_entity(model) for model in result]
+
     async def delete(self, bottleneck_id: uuid.UUID, business_id: BusinessSlug) -> bool:
         result = await self._session.execute(
             delete(BottleneckModel)

@@ -25,6 +25,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.outbox_message import (
+    KIND_JOB,
     STATUS_DONE,
     STATUS_FAILED,
     STATUS_PENDING,
@@ -139,6 +140,26 @@ class SqlAlchemyOutboxRepository(OutboxRepository):
                 last_error=error,
             )
         )
+
+    async def defer(self, message_id: uuid.UUID, *, available_at: datetime) -> None:
+        await self._session.execute(
+            update(_outbox)
+            .where(_c.id == message_id, _c.status == STATUS_PROCESSING)
+            .values(
+                status=STATUS_PENDING,
+                available_at=available_at,
+                locked_until=None,
+                attempts=func.greatest(_c.attempts - 1, 0),
+            )
+        )
+
+    async def has_unfinished_jobs(self, dedupe_key: str) -> bool:
+        unfinished = exists().where(
+            _c.kind == KIND_JOB,
+            _c.dedupe_key == dedupe_key,
+            _c.status.in_((STATUS_PENDING, STATUS_PROCESSING)),
+        )
+        return bool(await self._session.scalar(select(unfinished)))
 
     async def mark_failed(
         self, message_id: uuid.UUID, *, error: str, now: datetime

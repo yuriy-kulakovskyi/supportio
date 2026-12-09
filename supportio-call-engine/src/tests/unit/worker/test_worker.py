@@ -22,10 +22,17 @@ from src.domain.entities.outbox_message import (
     STATUS_PENDING,
     STATUS_PROCESSING,
 )
+from src.domain.value_objects.business import BusinessSlug
+from src.domain.value_objects.phone import E164Number
 from src.tests.fakes import FakeAgentRepository, FakeCallRepository
 from src.tests.fakes.clock import NOW
 from src.tests.fakes.outbox_world import OutboxWorld, StubJob
-from src.tests.fakes.services import agent_service, call_history_service
+from src.tests.fakes.services import (
+    agent_service,
+    call_history_service,
+    caller_profile_service,
+    resolved_case_service,
+)
 from src.worker import runner
 from src.worker.runner import STALE_WARNING_INTERVAL_SECONDS, Worker, WorkerUseCases
 
@@ -124,11 +131,24 @@ async def test_one_failing_message_never_affects_the_others():
 
 
 async def test_an_event_goes_through_the_publisher():
-    agent = Agent(created_at=NOW, name="Bot", vapi_assistant_id="asst-1")
-    call = Call(created_at=NOW, agent_id=agent.id, vapi_call_id="vapi-1")
+    agent = Agent(
+        created_at=NOW,
+        name="Bot",
+        vapi_assistant_id="asst-1",
+        external_id="portal-agent-1",
+        business_id=BusinessSlug("acme"),
+    )
+    call = Call(
+        created_at=NOW,
+        agent_id=agent.id,
+        vapi_call_id="vapi-1",
+        caller_number=E164Number("+380509998877"),
+    )
     builder = CallRecordedEventBuilder(
         call_history_service(FakeCallRepository([call])),
         agent_service(FakeAgentRepository([agent])),
+        caller_profile_service(),
+        resolved_case_service(),
     )
     world = OutboxWorld(builders=[builder])
     message_id = await world.add_event(EVENT_CALL_RECORDED, call_id=str(call.id))

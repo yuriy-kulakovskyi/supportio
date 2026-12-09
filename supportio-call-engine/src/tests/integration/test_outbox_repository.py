@@ -266,3 +266,41 @@ async def test_concurrent_workers_claim_every_row_exactly_once(
 
     taken = [message_id for result in results for message_id in result]
     assert sorted(taken) == sorted(m.id for m in committed)
+
+
+async def test_an_event_sees_the_unfinished_jobs_of_its_key(session: AsyncSession):
+    repository = SqlAlchemyOutboxRepository(session)
+    job = message(dedupe_key="call-1")
+    await repository.add(job)
+    await repository.add(message(KIND_EVENT, "call.recorded", dedupe_key="call-2"))
+
+    pending = await repository.has_unfinished_jobs("call-1")
+    await repository.claim_batch(KIND_JOB, limit=1, lease=LEASE, now=NOW)
+    processing = await repository.has_unfinished_jobs("call-1")
+    await repository.mark_done(job.id, now=NOW)
+    done = await repository.has_unfinished_jobs("call-1")
+
+    assert (pending, processing, done) == (True, True, False)
+    # An event is never a job to wait for.
+    assert not await repository.has_unfinished_jobs("call-2")
+
+
+async def test_a_deferred_message_waits_without_using_an_attempt(
+    session: AsyncSession,
+):
+    repository = SqlAlchemyOutboxRepository(session)
+    event = message(KIND_EVENT, "call.recorded")
+    await repository.add(event)
+    await repository.claim_batch(KIND_EVENT, limit=1, lease=LEASE, now=NOW)
+    later = NOW + timedelta(seconds=30)
+
+    await repository.defer(event.id, available_at=later)
+
+    stored = await repository.get(event.id)
+    assert stored is not None
+    assert (stored.status, stored.attempts, stored.available_at) == (
+        STATUS_PENDING,
+        0,
+        later,
+    )
+    assert await repository.claim_batch(KIND_EVENT, limit=1, lease=LEASE, now=NOW) == []

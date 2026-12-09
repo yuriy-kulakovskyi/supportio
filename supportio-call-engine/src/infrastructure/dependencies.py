@@ -103,7 +103,7 @@ from src.infrastructure.embeddings import SentenceTransformerEmbeddingProvider
 from src.infrastructure.llm import GroqLLMProvider
 from src.infrastructure.locks import PostgresAdvisoryLocks
 from src.infrastructure.log_context import ContextVarLogContext
-from src.infrastructure.messaging import LoggingEventPublisher
+from src.infrastructure.messaging import LoggingEventPublisher, SqsEventPublisher
 from src.infrastructure.metered import MeteredEmbeddingProvider, MeteredTool
 from src.infrastructure.repositories.agent_repository import AgentRepository
 from src.infrastructure.repositories.bottleneck_repository import BottleneckRepository
@@ -173,8 +173,16 @@ EmbeddingServiceDep = Annotated[EmbeddingService, Depends(get_embedding_service)
 
 @lru_cache
 def get_event_publisher() -> EventPublisher:
-    """Log-only until a message broker is wired in; see LoggingEventPublisher."""
-    return LoggingEventPublisher()
+    """The portal's queue when SQS_OUTBOUND_QUEUE_URL is set; otherwise
+    events are only logged, so development works without AWS."""
+    if not settings.sqs_outbound_queue_url:
+        return LoggingEventPublisher()
+    if not settings.aws_region:
+        raise RuntimeError("AWS_REGION is required to send to SQS_OUTBOUND_QUEUE_URL")
+    return SqsEventPublisher(
+        boto3.client("sqs", region_name=settings.aws_region),
+        settings.sqs_outbound_queue_url,
+    )
 
 
 LLMProviderDep = Annotated[LLMProvider, Depends(get_llm_provider)]
@@ -588,7 +596,14 @@ def _jobs(services: _Services) -> JobRegistry:
 
 def _event_builders(services: _Services) -> EventBuilderRegistry:
     return EventBuilderRegistry(
-        [CallRecordedEventBuilder(services.call_history, services.agents)]
+        [
+            CallRecordedEventBuilder(
+                services.call_history,
+                services.agents,
+                services.caller_profiles,
+                services.resolved_cases,
+            )
+        ]
     )
 
 

@@ -17,5 +17,6 @@ class EventBuilder(ABC):
 
     @abstractmethod
     async def build(self, payload: Mapping[str, Any]) -> dict[str, Any] | None:
-        """The event's payload, or None when what it is about no longer
-        exists -- there is then nothing to tell anyone, and nothing to retry."""
+        """The event's payload, or None when there is nothing the consumer
+        would take: what it is about no longer exists, or lacks what the
+        contract requires. Nothing to retry either way."""

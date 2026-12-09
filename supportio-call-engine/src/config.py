@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     # the worker does not read them and they wait on the queue. Credentials
     # come from the standard AWS variables (the supportio-engine user).
     sqs_inbound_queue_url: str | None = None
+    # Where events for the portal go (call.recorded): the portal's inbound
+    # queue. Unset, events are only logged and marked done.
+    sqs_outbound_queue_url: str | None = None
     aws_region: str | None = None
     # Long polling: a receive waits up to this long for a message, so an
     # idle queue costs about one request every 20 seconds.

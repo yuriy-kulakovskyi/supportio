@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -164,4 +165,29 @@ async def test_delete_removes_one_case_of_that_business_only(session):
     assert [b.problem for b in remaining] == ["kept"]
     assert [b.problem for b in await repository.list_for_agent(stranger.id)] == [
         "theirs"
+    ]
+
+
+async def test_list_for_call_returns_what_that_call_taught(session):
+    agent = await saved_agent(session, ACME)
+    call, other = (
+        await saved_call(session, agent.id),
+        await saved_call(session, agent.id),
+    )
+    repository = SqlAlchemyBottleneckRepository(session)
+    first, second, _ = await repository.save_many(
+        [
+            replace(case(agent.id, ACME, "first"), call_id=call.id),
+            replace(
+                case(agent.id, ACME, "second"),
+                call_id=call.id,
+                created_at=NOW + timedelta(seconds=1),
+            ),
+            replace(case(agent.id, ACME, "another call's"), call_id=other.id),
+        ]
+    )
+
+    assert [b.id for b in await repository.list_for_call(call.id)] == [
+        first.id,
+        second.id,
     ]

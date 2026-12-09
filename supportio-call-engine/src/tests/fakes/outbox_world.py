@@ -134,18 +134,25 @@ class OutboxWorld:
         )
         self.commits += 1
 
-    async def add_job(self, job_type: str, **payload: Any) -> uuid.UUID:
-        return await self._add(KIND_JOB, job_type, payload)
+    async def add_job(
+        self, job_type: str, *, dedupe_key: str | None = None, **payload: Any
+    ) -> uuid.UUID:
+        return await self._add(KIND_JOB, job_type, payload, dedupe_key)
 
-    async def add_event(self, event_type: str, **payload: Any) -> uuid.UUID:
-        return await self._add(KIND_EVENT, event_type, payload)
+    async def add_event(
+        self, event_type: str, *, dedupe_key: str | None = None, **payload: Any
+    ) -> uuid.UUID:
+        return await self._add(KIND_EVENT, event_type, payload, dedupe_key)
 
-    async def _add(self, kind: str, message_type: str, payload: dict) -> uuid.UUID:
+    async def _add(
+        self, kind: str, message_type: str, payload: dict, dedupe_key: str | None
+    ) -> uuid.UUID:
         now = self.clock.now()
         message = OutboxMessage(
             kind=kind,
             type=message_type,
             payload=payload,
+            dedupe_key=dedupe_key,
             available_at=now,
             created_at=now,
         )

@@ -27,6 +27,8 @@ STATUSES = (STATUS_PENDING, STATUS_PROCESSING, STATUS_DONE, STATUS_FAILED)
 RESULT_DONE = "done"
 RESULT_RETRY = "retry"
 RESULT_FAILED = "failed"
+# Not tried yet: an event waiting for the jobs of the same call.
+RESULT_DEFERRED = "deferred"
 
 # Every type this service writes. Anything else in the table is not ours to
 # guess at: it fails straight away, and is counted as "other" in metrics.
@@ -43,6 +45,8 @@ KNOWN_TYPES = JOB_TYPES | EVENT_TYPES
 RETRY_BASE_DELAY = timedelta(seconds=30)
 RETRY_MAX_DELAY = timedelta(hours=1)
 DEFAULT_MAX_ATTEMPTS = 8
+# How long an event waits before looking again at the jobs it follows.
+EVENT_WAIT_DELAY = timedelta(seconds=30)
 
 
 def retry_delay(attempts: int) -> timedelta:

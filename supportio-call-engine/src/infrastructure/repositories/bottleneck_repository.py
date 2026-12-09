@@ -69,6 +69,10 @@ class BottleneckRepository(ABC):
         """Most recently learned first, over the same rows a live call sees."""
 
     @abstractmethod
+    async def list_for_call(self, call_id: uuid.UUID) -> list[Bottleneck]:
+        """What one call taught, in the order it was learned."""
+
+    @abstractmethod
     async def delete(self, bottleneck_id: uuid.UUID, business_id: BusinessSlug) -> bool:
         """Remove one case of that business. False when there was none: never
         learned, already removed, or another business's."""

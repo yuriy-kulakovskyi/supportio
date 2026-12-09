@@ -10,6 +10,7 @@ from src.application.ports.clock import Clock
 from src.application.ports.transactions import Transactions
 from src.domain.entities.outbox_message import (
     DEFAULT_MAX_ATTEMPTS,
+    EVENT_WAIT_DELAY,
     KIND_EVENT,
     KIND_JOB,
     RESULT_FAILED,
@@ -147,6 +148,19 @@ class OutboxService:
             available_at=self._clock.now() + retry_delay(message.attempts),
         )
         return RESULT_RETRY
+
+    async def waits_for_jobs(self, message: OutboxMessage) -> bool:
+        """Whether jobs about the same thing (the same dedupe key) are still
+        to run or running: an event then waits, so it tells their results."""
+        if message.dedupe_key is None:
+            return False
+        return await self._repository.has_unfinished_jobs(message.dedupe_key)
+
+    async def defer(self, message: OutboxMessage) -> None:
+        """Look again after EVENT_WAIT_DELAY, without using up an attempt."""
+        await self._repository.defer(
+            message.id, available_at=self._clock.now() + EVENT_WAIT_DELAY
+        )
 
     async def release(self, messages: list[OutboxMessage]) -> int:
         return await self._repository.release([m.id for m in messages])

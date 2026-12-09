@@ -19,6 +19,7 @@ from src.domain.entities.caller_profile import CallerProfile
 from src.domain.entities.knowledge import Knowledge, KnowledgeMatch
 from src.domain.entities.knowledge_snapshot import KnowledgeSnapshot
 from src.domain.entities.outbox_message import (
+    KIND_JOB,
     STATUS_DONE,
     STATUS_FAILED,
     STATUS_PENDING,
@@ -298,6 +299,9 @@ class FakeBottleneckRepository(BottleneckRepository):
         ]
         return visible[offset : offset + limit]
 
+    async def list_for_call(self, call_id: uuid.UUID) -> list[Bottleneck]:
+        return [b for b in self.bottlenecks if b.call_id == call_id]
+
     async def delete(self, bottleneck_id: uuid.UUID, business_id: BusinessSlug) -> bool:
         kept = [
             b
@@ -413,6 +417,21 @@ class FakeOutboxRepository(OutboxRepository):
             message.available_at = available_at
             message.locked_until = None
             message.last_error = error
+
+    async def defer(self, message_id: uuid.UUID, *, available_at: datetime) -> None:
+        if message := self._processing(message_id):
+            message.status = STATUS_PENDING
+            message.available_at = available_at
+            message.locked_until = None
+            message.attempts = max(message.attempts - 1, 0)
+
+    async def has_unfinished_jobs(self, dedupe_key: str) -> bool:
+        return any(
+            m.kind == KIND_JOB
+            and m.dedupe_key == dedupe_key
+            and m.status in (STATUS_PENDING, STATUS_PROCESSING)
+            for m in self.messages.values()
+        )
 
     async def mark_failed(
         self, message_id: uuid.UUID, *, error: str, now: datetime

@@ -19,6 +19,7 @@ from src.application.services.outbox_service import OutboxService
 from src.domain.entities.outbox_message import (
     KIND_EVENT,
     KIND_JOB,
+    RESULT_DEFERRED,
     RESULT_DONE,
     RESULT_FAILED,
     OutboxMessage,
@@ -28,14 +29,14 @@ from src.domain.value_objects.business import BusinessSlug, InvalidBusinessSlugE
 
 logger = logging.getLogger(__name__)
 
-SKIPPED_EVENT = "skipped: what it is about no longer exists"
+SKIPPED_EVENT = "skipped: nothing the consumer takes"
 
 
 @dataclass(frozen=True, slots=True)
 class ProcessOutcome:
     kind: str
     type: str
-    # RESULT_DONE, RESULT_RETRY or RESULT_FAILED.
+    # RESULT_DONE, RESULT_RETRY, RESULT_FAILED or RESULT_DEFERRED.
     result: str
 
 
@@ -57,6 +58,15 @@ class ProcessOutboxMessageUseCase:
 
     async def execute(self, message: OutboxMessage) -> ProcessOutcome:
         self._bind_context(message)
+        if message.kind == KIND_EVENT and await self._outbox.waits_for_jobs(message):
+            # An event tells what its jobs found (the cases a call taught),
+            # so it goes out once they have run or failed for good.
+            await self._outbox.defer(message)
+            logger.info(
+                "Outbox event %s %s waits for its jobs", message.type, message.id
+            )
+            return ProcessOutcome(message.kind, message.type, RESULT_DEFERRED)
+
         try:
             async with self._outbox.savepoint():
                 summary = await self._run(message)
