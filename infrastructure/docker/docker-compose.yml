@@ -107,6 +107,19 @@ services:
     stop_grace_period: 45s
     restart: unless-stopped
 
+  # The portal's shared rate-limit counters. Nothing worth keeping, so no
+  # volume: a restart only resets the current minute's counts.
+  redis:
+    image: redis:7-alpine
+    container_name: supportio-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # One-off, like call-engine-migrate: the portal API starts only after its
   # schema is at the latest migration.
   portal-migrate:
@@ -132,12 +145,17 @@ services:
       target: runtime
     image: supportio-portal-api:local
     env_file: *portal-env-file
-    environment: *portal-env
+    environment:
+      <<: *portal-env
+      # The .env.local points at localhost; inside Compose, by service name.
+      REDIS_URL: redis://redis:6379
     ports:
       - "3000:3000"
     depends_on:
       portal-migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     healthcheck:
       # No health route yet: any answer below 500 means Nest is serving.
       test:

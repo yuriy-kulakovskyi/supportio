@@ -1,5 +1,6 @@
 // Limits bursts, not totals: a business may still rent any number of numbers.
-// Counters live in memory, which holds while the portal runs as one instance.
+// Counters live in Redis when REDIS_URL is set (several instances), in memory
+// otherwise.
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 
 // Throttler names: each guard counts only against its own.

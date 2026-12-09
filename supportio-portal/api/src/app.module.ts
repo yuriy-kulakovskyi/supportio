@@ -10,6 +10,7 @@ import { CallerProfileModule } from '@modules/caller_profile/caller-profile.modu
 import { KnowledgeModule } from '@modules/knowledge/knowledge.module';
 import { MessagingModule } from '@modules/messaging/messaging.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
+import { createThrottlerStorage } from '@infrastructure/throttler/throttler-storage';
 import { TransactionsModule } from '@infrastructure/transactions/transactions.module';
 import {
   BUSINESS_LIMIT,
@@ -24,14 +25,20 @@ import { SuccessResponseInterceptor } from '@shared/interceptors/success-respons
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot([
-      { name: IP_THROTTLER, ttl: RATE_LIMIT_WINDOW_MS, limit: IP_LIMIT },
-      {
-        name: BUSINESS_THROTTLER,
-        ttl: RATE_LIMIT_WINDOW_MS,
-        limit: BUSINESS_LIMIT,
-      },
-    ]),
+    // Async, so the Redis connection opens when the app starts, not on import.
+    ThrottlerModule.forRootAsync({
+      useFactory: () => ({
+        throttlers: [
+          { name: IP_THROTTLER, ttl: RATE_LIMIT_WINDOW_MS, limit: IP_LIMIT },
+          {
+            name: BUSINESS_THROTTLER,
+            ttl: RATE_LIMIT_WINDOW_MS,
+            limit: BUSINESS_LIMIT,
+          },
+        ],
+        storage: createThrottlerStorage(),
+      }),
+    }),
     TransactionsModule,
     BusinessModule,
     PhoneNumberModule,
