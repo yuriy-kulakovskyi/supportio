@@ -1,3 +1,8 @@
+# Development. Both services talk to real AWS, the dev environment's own
+# queues and bucket (supportio-dev-*, Terraform workspace "dev"); the keys
+# and URLs live in each service's env file (see its .env.example). There is
+# no LocalStack. Production runs on Kubernetes (infrastructure/k8s).
+#
 # Pinned: Compose otherwise names the project after this folder ("docker"),
 # which would point at a new, empty volume instead of supportio_postgres_data.
 name: supportio

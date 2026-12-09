@@ -55,12 +55,8 @@ const inboundQueueUrl = () => process.env.SQS_PORTAL_INBOUND_QUEUE_URL;
       provide: ObjectStorageRepository,
       useFactory: () => {
         if (!relayEnabled()) return new UnconfiguredObjectStorageRepository();
-        // AWS_ENDPOINT_URL (LocalStack) serves buckets by path, not by host.
         return new S3ObjectStorageRepository(
-          new S3Client({
-            region: requireEnv('AWS_REGION'),
-            forcePathStyle: Boolean(process.env.AWS_ENDPOINT_URL),
-          }),
+          new S3Client({ region: requireEnv('AWS_REGION') }),
           requireEnv('S3_KNOWLEDGE_BUCKET'),
         );
       },
