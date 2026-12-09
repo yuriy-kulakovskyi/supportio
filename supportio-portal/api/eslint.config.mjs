@@ -1,1 +1,1 @@
-export { default } from './src/infrastructure/tools/nest/eslint.config.mjs';
+export { default } from '../../infrastructure/tools/portal-api/eslint.config.mjs';
