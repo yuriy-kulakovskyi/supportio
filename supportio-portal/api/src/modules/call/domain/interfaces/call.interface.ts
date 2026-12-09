@@ -1,3 +1,6 @@
+import type { CallEntity } from '@modules/call/domain/entities/call.entity';
+import { CallCursor } from '@modules/call/domain/value_objects/call-cursor';
+
 // A finished call, as the call engine reported it.
 export interface NewCall {
   // The engine's call id.
@@ -14,4 +17,23 @@ export interface NewCall {
   summary: string | null;
   transcript: string | null;
   transcriptTruncated: boolean;
+}
+
+// One page of the business's history, newest first. Every filter is
+// optional; `after` is where the previous page ended.
+export interface CallPageQuery {
+  businessId: string;
+  agentId: string | null;
+  callerNumber: string | null;
+  // calledAt from (inclusive) and to (exclusive).
+  from: Date | null;
+  to: Date | null;
+  after: CallCursor | null;
+  limit: number;
+}
+
+export interface CallPage {
+  calls: CallEntity[];
+  // Null on the last page.
+  nextCursor: string | null;
 }
