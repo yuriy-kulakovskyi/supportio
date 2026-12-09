@@ -12,6 +12,10 @@ from src.application.use_cases.record_end_of_call import (
     EndOfCallOutcome,
     RecordEndOfCallCommand,
 )
+from src.application.use_cases.route_inbound_call import (
+    RouteDecision,
+    RouteInboundCallCommand,
+)
 from src.controllers.vapi.payload import FunctionCall, ToolCall, VapiMessage
 
 
@@ -110,3 +114,17 @@ def to_end_of_call_command(message: VapiMessage) -> RecordEndOfCallCommand:
 
 def to_end_of_call_response(outcome: EndOfCallOutcome) -> dict[str, str]:
     return {"status": outcome.status}
+
+
+def to_route_command(message: VapiMessage) -> RouteInboundCallCommand:
+    return RouteInboundCallCommand(
+        dialled_number=_dialled_number(message),
+        caller_number=_caller_number(message),
+    )
+
+
+def to_route_response(decision: RouteDecision) -> dict[str, str]:
+    """Vapi's reply shape: `error` is spoken to the caller, then it hangs up."""
+    if decision.assistant_id is not None:
+        return {"assistantId": decision.assistant_id}
+    return {"error": decision.refusal or ""}

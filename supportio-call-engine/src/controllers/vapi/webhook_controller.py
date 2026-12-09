@@ -20,11 +20,14 @@ from src.controllers.vapi.auth import AuthenticatedWebhook
 from src.controllers.vapi.mapping import (
     to_end_of_call_command,
     to_end_of_call_response,
+    to_route_command,
+    to_route_response,
     to_tool_calls_command,
     to_tool_calls_response,
     vapi_call_id,
 )
 from src.controllers.vapi.payload import (
+    ASSISTANT_REQUEST_EVENT,
     END_OF_CALL_EVENT,
     TOOL_CALLS_EVENT,
     VapiMessage,
@@ -34,9 +37,13 @@ from src.infrastructure.dependencies import (
     HandleToolCallsUseCaseDep,
     LogContextDep,
     RecordEndOfCallUseCaseDep,
+    RouteInboundCallUseCaseDep,
 )
 from src.infrastructure.metrics import observe_webhook
-from src.infrastructure.metrics.metrics import WEBHOOK_STATUS_OK
+from src.infrastructure.metrics.metrics import (
+    WEBHOOK_STATUS_OK,
+    WEBHOOK_STATUS_REFUSED,
+)
 
 router = APIRouter(prefix="/vapi", tags=["vapi"])
 
@@ -47,6 +54,7 @@ async def handle_vapi_webhook(
     payload: VapiWebhookPayload,
     handle_tool_calls: HandleToolCallsUseCaseDep,
     record_end_of_call: RecordEndOfCallUseCaseDep,
+    route_inbound_call: RouteInboundCallUseCaseDep,
     log_context: LogContextDep,
 ):
     message = payload.message
@@ -55,6 +63,13 @@ async def handle_vapi_webhook(
         log_context.request_scope(vapi_call_id(message)),
         observe_webhook(message.type) as observation,
     ):
+        if message.type == ASSISTANT_REQUEST_EVENT:
+            decision = await route_inbound_call.execute(to_route_command(message))
+            observation.status = (
+                WEBHOOK_STATUS_OK if decision.assistant_id else WEBHOOK_STATUS_REFUSED
+            )
+            return to_route_response(decision)
+
         reply = await _dispatch(message, handle_tool_calls, record_end_of_call)
         # Only the handful of statuses this service itself replies with
         # ("recorded", "ignored"), so the label stays as small as the code

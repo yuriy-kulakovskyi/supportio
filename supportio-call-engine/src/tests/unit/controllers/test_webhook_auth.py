@@ -10,6 +10,10 @@ from httpx import ASGITransport, AsyncClient
 from src.application.services.agent_service import AgentService
 from src.application.use_cases import authenticate_webhook
 from src.application.use_cases.authenticate_webhook import AuthenticateWebhookUseCase
+from src.application.use_cases.route_inbound_call import (
+    RouteDecision,
+    RouteInboundCallCommand,
+)
 from src.domain.entities.agent import Agent
 from src.infrastructure import dependencies
 from src.infrastructure.metrics import METRICS
@@ -39,11 +43,17 @@ def make_agent(**fields) -> Agent:
 
 
 def app_with(
-    agents: list[Agent], *, enabled: bool = True, clock: FixedClock | None = None
+    agents: list[Agent],
+    *,
+    enabled: bool = True,
+    clock: FixedClock | None = None,
+    routing_secret: str | None = None,
 ) -> FastAPI:
     repository = FakeAgentRepository(agents)
     use_case = AuthenticateWebhookUseCase(
-        AgentService(repository, clock or FixedClock(), FakeLocks()), enabled=enabled
+        AgentService(repository, clock or FixedClock(), FakeLocks()),
+        enabled=enabled,
+        routing_secret=routing_secret,
     )
     real_app.dependency_overrides = {
         dependencies.get_authenticate_webhook_use_case: lambda: use_case
@@ -161,3 +171,48 @@ async def test_with_checking_off_no_secret_is_needed():
     app = app_with([], enabled=False)
 
     assert await post(app, payload("asst-anything")) == 200
+
+
+ROUTING_SECRET = "routing-secret"
+# Before any assistant: no assistant id anywhere in it.
+ASSISTANT_REQUEST = {"message": {"type": "assistant-request"}}
+
+
+class RefuseEveryCall:
+    """Stands in for routing, which has its own tests."""
+
+    async def execute(self, command: RouteInboundCallCommand) -> RouteDecision:
+        return RouteDecision(refusal="no")
+
+
+async def test_an_assistant_request_carries_the_routing_secret():
+    app = app_with([make_agent()], routing_secret=ROUTING_SECRET)
+    app.dependency_overrides[dependencies.get_route_inbound_call_use_case] = (
+        RefuseEveryCall
+    )
+
+    status = await post(app, ASSISTANT_REQUEST, {"X-Vapi-Secret": ROUTING_SECRET})
+
+    assert status == 200
+
+
+@pytest.mark.parametrize(
+    ("routing_secret", "headers", "reason"),
+    [
+        (ROUTING_SECRET, {}, "missing_secret"),
+        (ROUTING_SECRET, GOOD, "routing_secret_mismatch"),
+        (None, {"X-Vapi-Secret": ROUTING_SECRET}, "routing_secret_not_configured"),
+    ],
+)
+async def test_an_assistant_request_never_accepts_an_agents_secret(
+    routing_secret, headers, reason, caplog
+):
+    app = app_with([make_agent()], routing_secret=routing_secret)
+
+    with caplog.at_level(logging.WARNING):
+        status = await post(app, ASSISTANT_REQUEST, headers)
+
+    assert status == 401
+    assert [r.getMessage() for r in caplog.records] == [
+        f"Webhook call refused: {reason}"
+    ]

@@ -75,7 +75,7 @@ describe('DeleteAgentUseCase', () => {
         CREATED_AT,
       ),
     );
-    assistants.numbers.set('vapi_pn_1', 'asst_1');
+    assistants.numbers.set('vapi_pn_1', true);
   });
 
   afterEach(() => {
@@ -87,7 +87,7 @@ describe('DeleteAgentUseCase', () => {
 
     const deleted = await remove();
 
-    expect(assistants.numbers.get('vapi_pn_1')).toBeNull();
+    expect(assistants.numbers.get('vapi_pn_1')).toBe(false);
     expect(assistants.deleted).toEqual(['asst_1']);
     expect(deleted.deletedAt).toEqual(NOW);
     expect(outbox.rows.map((m) => [m.type, m.payload])).toEqual([
@@ -121,7 +121,7 @@ describe('DeleteAgentUseCase', () => {
     const deleted = await remove();
 
     expect(assistants.deleted).toEqual([]);
-    expect(assistants.numbers.get('vapi_pn_1')).toBe('asst_1');
+    expect(assistants.numbers.get('vapi_pn_1')).toBe(true);
     expect(deleted.deletedAt).toEqual(NOW);
     expect(outbox.rows.map((m) => m.type)).toEqual(['agent.deleted']);
   });

@@ -200,7 +200,7 @@ describe('UpdateAgentUseCase', () => {
       agent.linkAssistant('asst_1');
       agent.markSynced();
       await agents.save(agent);
-      assistants.numbers.set('vapi_pn_1', 'asst_1');
+      assistants.numbers.set('vapi_pn_1', true);
     };
 
     it('updates the existing assistant instead of creating one', async () => {
@@ -217,7 +217,7 @@ describe('UpdateAgentUseCase', () => {
       const agent = await update({ name: 'Reception' });
 
       expect(agent.vapiAssistantId).toBe('asst_1');
-      expect(assistants.numbers.get('vapi_pn_1')).toBe('asst_1');
+      expect(assistants.numbers.get('vapi_pn_1')).toBe(true);
       expect(agent.syncStatus).toBe('synced');
     });
 
@@ -227,8 +227,8 @@ describe('UpdateAgentUseCase', () => {
 
       await update({ phoneNumberId: 'pn_2' });
 
-      expect(assistants.numbers.get('vapi_pn_1')).toBeNull();
-      expect(assistants.numbers.get('vapi_pn_2')).toBe('asst_1');
+      expect(assistants.numbers.get('vapi_pn_1')).toBe(false);
+      expect(assistants.numbers.get('vapi_pn_2')).toBe(true);
     });
 
     it('keeps the change as failed when Vapi fails, and answers 502', async () => {

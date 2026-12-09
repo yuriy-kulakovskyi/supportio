@@ -12,7 +12,7 @@ from src.application.use_cases.authenticate_webhook import (
     AuthenticateWebhookCommand,
 )
 from src.controllers.vapi.mapping import assistant_id
-from src.controllers.vapi.payload import VapiWebhookPayload
+from src.controllers.vapi.payload import ASSISTANT_REQUEST_EVENT, VapiWebhookPayload
 from src.infrastructure.dependencies import AuthenticateWebhookUseCaseDep
 from src.infrastructure.metrics import count_unauthorized_webhook
 
@@ -41,6 +41,7 @@ async def authenticated_webhook(
         AuthenticateWebhookCommand(
             assistant_id=assistant_id(message),
             secret=_presented_secret(x_vapi_secret, authorization),
+            routing=message.type == ASSISTANT_REQUEST_EVENT,
         )
     )
     if not outcome.accepted:

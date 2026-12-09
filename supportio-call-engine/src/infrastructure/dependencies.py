@@ -81,6 +81,7 @@ from src.application.use_cases.resolve_agent_by_number import (
     ResolveAgentByNumberUseCase,
 )
 from src.application.use_cases.retry_outbox_message import RetryOutboxMessageUseCase
+from src.application.use_cases.route_inbound_call import RouteInboundCallUseCase
 from src.application.use_cases.search_knowledge import SearchKnowledgeUseCase
 from src.application.use_cases.upsert_agent_from_business import (
     UpsertAgentFromBusinessUseCase,
@@ -398,10 +399,26 @@ def get_record_end_of_call_use_case(
     )
 
 
+def get_route_inbound_call_use_case(
+    call_routing: CallRoutingServiceDep,
+    agents: AgentServiceDep,
+    log_context: LogContextDep,
+) -> RouteInboundCallUseCase:
+    return RouteInboundCallUseCase(call_routing, agents, log_context)
+
+
 def get_authenticate_webhook_use_case(
     agents: AgentServiceDep,
 ) -> AuthenticateWebhookUseCase:
-    return AuthenticateWebhookUseCase(agents, enabled=settings.webhook_auth_enabled)
+    return AuthenticateWebhookUseCase(
+        agents,
+        enabled=settings.webhook_auth_enabled,
+        routing_secret=(
+            settings.vapi_routing_secret.get_secret_value()
+            if settings.vapi_routing_secret
+            else None
+        ),
+    )
 
 
 AuthenticateWebhookUseCaseDep = Annotated[
@@ -409,6 +426,9 @@ AuthenticateWebhookUseCaseDep = Annotated[
 ]
 HandleToolCallsUseCaseDep = Annotated[
     HandleToolCallsUseCase, Depends(get_handle_tool_calls_use_case)
+]
+RouteInboundCallUseCaseDep = Annotated[
+    RouteInboundCallUseCase, Depends(get_route_inbound_call_use_case)
 ]
 RecordEndOfCallUseCaseDep = Annotated[
     RecordEndOfCallUseCase, Depends(get_record_end_of_call_use_case)

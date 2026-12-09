@@ -18,9 +18,11 @@ export abstract class AssistantRepository {
   // failed delete can be retried.
   abstract delete(assistantId: string): Promise<void>;
 
-  // Points the number's calls at the assistant; null detaches it.
-  abstract attachNumber(
-    vapiPhoneNumberId: string,
-    assistantId: string | null,
-  ): Promise<void>;
+  // Sends the number's calls through the call engine, which names the
+  // number's assistant at the start of each call, or refuses the call (a
+  // withheld caller number, an agent that is off).
+  abstract routeNumber(vapiPhoneNumberId: string): Promise<void>;
+
+  // The number stops answering with any assistant.
+  abstract detachNumber(vapiPhoneNumberId: string): Promise<void>;
 }

@@ -68,6 +68,7 @@ describe('VapiAssistantRepository', () => {
       { post, patch } as unknown as HttpService,
       'vapi-key',
       ENGINE_URL,
+      'routing-secret',
     );
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   });
@@ -142,15 +143,28 @@ describe('VapiAssistantRepository', () => {
     );
   });
 
-  it.each([
-    ['attaches', 'asst_1'],
-    ['detaches', null],
-  ])('%s the number', async (_case, assistantId) => {
-    await repository.attachNumber('vapi_pn_1', assistantId);
+  it('routes the number through the engine with the routing secret', async () => {
+    await repository.routeNumber('vapi_pn_1');
 
     expect(patch).toHaveBeenCalledWith(
       'https://api.vapi.ai/phone-number/vapi_pn_1',
-      { assistantId },
+      {
+        assistantId: null,
+        server: {
+          url: ENGINE_URL,
+          headers: { 'X-Vapi-Secret': 'routing-secret' },
+        },
+      },
+      AUTH,
+    );
+  });
+
+  it('detaches the number', async () => {
+    await repository.detachNumber('vapi_pn_1');
+
+    expect(patch).toHaveBeenCalledWith(
+      'https://api.vapi.ai/phone-number/vapi_pn_1',
+      { assistantId: null },
       AUTH,
     );
   });
@@ -199,6 +213,7 @@ describe('VapiAssistantRepository', () => {
         { post, patch, delete: del } as unknown as HttpService,
         'vapi-key',
         ENGINE_URL,
+        'routing-secret',
       );
     });
 

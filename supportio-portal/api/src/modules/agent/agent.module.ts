@@ -43,6 +43,7 @@ import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
           http,
           requireEnv('VAPI_API_KEY'),
           requireEnv('ENGINE_WEBHOOK_URL'),
+          requireEnv('VAPI_ROUTING_SECRET'),
         ),
     },
     AgentService,

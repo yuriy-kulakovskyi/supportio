@@ -78,7 +78,7 @@ describe('SyncAgentUseCase', () => {
 
     expect(synced.syncStatus).toBe('synced');
     expect(synced.vapiAssistantId).toBe('asst_1');
-    expect(assistants.numbers.get('vapi_pn_1')).toBe('asst_1');
+    expect(assistants.numbers.get('vapi_pn_1')).toBe(true);
     expect(agents.rows.get('agent_1')?.syncStatus).toBe('synced');
   });
 

@@ -6,8 +6,9 @@ export class FakeAssistantRepository extends AssistantRepository {
   // Assistant id → the secret it was created with.
   readonly created = new Map<string, string>();
   readonly updated: string[] = [];
-  // Vapi phone number id → attached assistant id, or null once detached.
-  readonly numbers = new Map<string, string | null>();
+  // Vapi phone number id → true while routed through the engine, false once
+  // detached.
+  readonly numbers = new Map<string, boolean>();
   failCreate = false;
   failUpdate = false;
   failAttach = false;
@@ -38,12 +39,15 @@ export class FakeAssistantRepository extends AssistantRepository {
     return Promise.resolve();
   }
 
-  attachNumber(
-    vapiPhoneNumberId: string,
-    assistantId: string | null,
-  ): Promise<void> {
+  routeNumber(vapiPhoneNumberId: string): Promise<void> {
     if (this.failAttach) return this.unavailable();
-    this.numbers.set(vapiPhoneNumberId, assistantId);
+    this.numbers.set(vapiPhoneNumberId, true);
+    return Promise.resolve();
+  }
+
+  detachNumber(vapiPhoneNumberId: string): Promise<void> {
+    if (this.failAttach) return this.unavailable();
+    this.numbers.set(vapiPhoneNumberId, false);
     return Promise.resolve();
   }
 

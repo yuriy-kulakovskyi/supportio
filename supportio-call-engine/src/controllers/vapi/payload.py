@@ -7,6 +7,9 @@ from pydantic import BaseModel
 
 TOOL_CALLS_EVENT = "tool-calls"
 END_OF_CALL_EVENT = "end-of-call-report"
+# Sent to the number's server at the start of an inbound call when the number
+# has no assistant of its own: the reply names the assistant, or refuses.
+ASSISTANT_REQUEST_EVENT = "assistant-request"
 
 
 class FunctionCall(BaseModel):

@@ -25,6 +25,9 @@ export class VapiAssistantRepository extends AssistantRepository {
     private readonly apiKey: string,
     // Where Vapi sends tool calls and end-of-call reports: the call engine.
     private readonly engineWebhookUrl: string,
+    // The engine's secret for the assistant-request that starts each call:
+    // one for every number, since no agent is known yet at that point.
+    private readonly routingSecret: string,
   ) {
     super();
   }
@@ -79,14 +82,26 @@ export class VapiAssistantRepository extends AssistantRepository {
     }
   }
 
-  async attachNumber(
-    vapiPhoneNumberId: string,
-    assistantId: string | null,
-  ): Promise<void> {
+  // No assistant on the number itself: Vapi then asks the number's server
+  // which assistant answers each call.
+  async routeNumber(vapiPhoneNumberId: string): Promise<void> {
     await this.patch(
       `phone-number/${vapiPhoneNumberId}`,
-      { assistantId },
-      'a number attach',
+      {
+        assistantId: null,
+        server: toServer(this.engineWebhookUrl, this.routingSecret),
+      },
+      'a number route',
+    );
+  }
+
+  // The server stays: a call to a detached number still reaches the engine,
+  // which has no agent for it and refuses it with a spoken message.
+  async detachNumber(vapiPhoneNumberId: string): Promise<void> {
+    await this.patch(
+      `phone-number/${vapiPhoneNumberId}`,
+      { assistantId: null },
+      'a number detach',
     );
   }
 

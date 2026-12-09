@@ -96,7 +96,7 @@ describe('CreateAgentUseCase', () => {
     expect(agent.persona.description).toBe('Bookings for Acme');
     expect(agent.syncStatus).toBe('synced');
     expect(agent.vapiAssistantId).toBe('asst_1');
-    expect(assistants.numbers.get('vapi_pn_1')).toBe('asst_1');
+    expect(assistants.numbers.get('vapi_pn_1')).toBe(true);
     expect(agent.createdAt).toEqual(NOW);
     expect(agent.updatedAt).toEqual(NOW);
   });

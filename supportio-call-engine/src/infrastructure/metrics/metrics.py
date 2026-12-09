@@ -57,6 +57,8 @@ EMBEDDING_DOCUMENTS = "documents"
 WEBHOOK_STATUS_OK = "ok"
 WEBHOOK_STATUS_ERROR = "error"
 WEBHOOK_STATUS_UNAUTHORIZED = "unauthorized"
+# An inbound call turned away before it started (withheld number, no agent).
+WEBHOOK_STATUS_REFUSED = "refused"
 
 
 def event_label(event_type: str | None) -> str:

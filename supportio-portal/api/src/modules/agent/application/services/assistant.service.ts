@@ -12,7 +12,8 @@ export class AssistantService {
   constructor(private readonly assistants: AssistantRepository) {}
 
   // Brings the agent's assistant in line with the agent: creates it on the
-  // first sync, updates it after that, and points the number at it. Every
+  // first sync, updates it after that, and routes the number's calls through
+  // the engine, which knows the number's agent from the agent's snapshot. Every
   // step is safe to repeat, so a retry finishes a sync that failed halfway.
   // Returns the secret when it created the assistant, for the engine's
   // snapshot; null otherwise.
@@ -33,12 +34,9 @@ export class AssistantService {
       previousVapiPhoneNumberId !== undefined &&
       previousVapiPhoneNumberId !== vapiPhoneNumberId
     ) {
-      await this.assistants.attachNumber(previousVapiPhoneNumberId, null);
+      await this.assistants.detachNumber(previousVapiPhoneNumberId);
     }
-    await this.assistants.attachNumber(
-      vapiPhoneNumberId,
-      agent.vapiAssistantId,
-    );
+    await this.assistants.routeNumber(vapiPhoneNumberId);
     agent.markSynced();
     return webhookSecret;
   }
@@ -46,7 +44,7 @@ export class AssistantService {
   // Detaches the number first, so it never points at an assistant that no
   // longer exists, then deletes the assistant. Both steps are safe to repeat.
   async delete(assistantId: string, vapiPhoneNumberId: string): Promise<void> {
-    await this.assistants.attachNumber(vapiPhoneNumberId, null);
+    await this.assistants.detachNumber(vapiPhoneNumberId);
     await this.assistants.delete(assistantId);
   }
 

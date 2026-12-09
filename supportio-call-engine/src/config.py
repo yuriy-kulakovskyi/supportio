@@ -1,5 +1,6 @@
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,11 @@ class Settings(BaseSettings):
     # Every webhook call must carry its assistant's secret. Switch off for
     # local development only: the app warns at startup when it is.
     webhook_auth_enabled: bool = True
+    # The secret the portal puts on every phone number's server, which Vapi
+    # sends with the assistant-request that starts an inbound call. One for
+    # all numbers: that request comes before any assistant, so no agent's
+    # own secret can apply. Unset, every assistant-request is refused.
+    vapi_routing_secret: SecretStr | None = None
 
     # Time limits. A live caller is waiting on the tool path, so a slow
     # dependency must degrade to a spoken fallback instead of dead air.

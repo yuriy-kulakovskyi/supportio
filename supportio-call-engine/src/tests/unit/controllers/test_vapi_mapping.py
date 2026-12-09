@@ -2,9 +2,12 @@ from datetime import UTC, datetime
 
 from src.application.use_cases.handle_tool_calls import ToolCallOutcome
 from src.application.use_cases.record_end_of_call import EndOfCallOutcome
+from src.application.use_cases.route_inbound_call import RouteDecision
 from src.controllers.vapi.mapping import (
     to_end_of_call_command,
     to_end_of_call_response,
+    to_route_command,
+    to_route_response,
     to_tool_calls_command,
     to_tool_calls_response,
 )
@@ -125,3 +128,29 @@ def test_end_of_call_reply_is_the_status():
     assert to_end_of_call_response(EndOfCallOutcome("recorded")) == {
         "status": "recorded"
     }
+
+
+def test_an_assistant_request_names_both_numbers():
+    payload = VapiWebhookPayload.model_validate(
+        {
+            "message": {
+                "type": "assistant-request",
+                "phoneNumber": {"number": "+12624042960"},
+                "customer": {"number": "+380509998877"},
+            }
+        }
+    )
+
+    command = to_route_command(payload.message)
+
+    assert (command.dialled_number, command.caller_number) == (
+        "+12624042960",
+        "+380509998877",
+    )
+
+
+def test_a_route_reply_names_the_assistant_or_the_spoken_refusal():
+    assert to_route_response(RouteDecision(assistant_id="asst-1")) == {
+        "assistantId": "asst-1"
+    }
+    assert to_route_response(RouteDecision(refusal="Sorry.")) == {"error": "Sorry."}
