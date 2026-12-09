@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from src.domain.value_objects.business import BusinessSlug
@@ -76,33 +76,6 @@ class Agent:
     # defaulted here or by the database, so the caller decides the moment.
     created_at: datetime = field(kw_only=True)
     updated_at: datetime | None = None
-
-    def reregistered(
-        self,
-        *,
-        name: str,
-        system_prompt: str | None,
-        business_id: BusinessSlug | None,
-        external_id: str | None = None,
-    ) -> Agent:
-        """This agent with a re-run registration applied; the rest is kept.
-
-        Everything outside the registration (model, voice, greeting, limits,
-        is_active, created_at) stays as it is: `save()` merges the whole row,
-        so starting from a fresh `Agent` would silently reset them.
-        """
-        return replace(
-            self,
-            name=name,
-            # Omitting either value must never unset it: registration is
-            # re-run routinely, and a lost business would silently un-share
-            # the agent's whole case base.
-            system_prompt=system_prompt
-            if system_prompt is not None
-            else self.system_prompt,
-            business_id=business_id if business_id is not None else self.business_id,
-            external_id=external_id if external_id is not None else self.external_id,
-        )
 
     def accepts_webhook_secret(self, raw: str, now: datetime) -> bool:
         """True for the current secret, or the previous one while it is in grace.

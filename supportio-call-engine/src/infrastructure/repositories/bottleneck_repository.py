@@ -66,7 +66,3 @@ class BottleneckRepository(ABC):
     async def delete(self, bottleneck_id: uuid.UUID, business_id: BusinessSlug) -> bool:
         """Remove one case of that business. False when there was none: never
         learned, already removed, or another business's."""
-
-    @abstractmethod
-    async def delete_for_call(self, call_id: uuid.UUID) -> None:
-        """Drop what was learned from one call, so re-extraction is idempotent."""

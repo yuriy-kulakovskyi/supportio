@@ -27,14 +27,6 @@ class PhoneNumber:
     def country_code(self) -> str:
         return self.number.country_code
 
-    def reassigned(self, *, provider: str, agent_id: uuid.UUID) -> PhoneNumber:
-        """This number routed to `agent_id` through `provider`.
-
-        provider_sid, label, is_active and created_at are kept: they belong to
-        the number, not to whichever agent it happens to route to.
-        """
-        return replace(self, provider=provider, agent_id=agent_id)
-
     def routed_by_business(
         self,
         *,

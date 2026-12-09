@@ -23,21 +23,10 @@ class GroqLLMProvider(LLMProvider):
     def model(self) -> str:
         return self._settings.llm_model
 
-    @property
-    def client(self) -> AsyncGroq:
-        """The raw SDK client, for callers the port does not cover.
-
-        `src.cli.chat` holds a whole tool-calling conversation, which is more
-        than `complete_json` can express -- but it has no business owning a
-        second client or reading the API key itself. Services must stay on
-        the port; this is for adapters and CLIs only.
-        """
-        return self._get_client()
-
     async def complete_json(
         self, system: str, user: str, temperature: float = 0.2
     ) -> str:
-        completion = await self.client.chat.completions.create(
+        completion = await self._get_client().chat.completions.create(
             model=self.model,
             messages=[
                 {"role": "system", "content": system},

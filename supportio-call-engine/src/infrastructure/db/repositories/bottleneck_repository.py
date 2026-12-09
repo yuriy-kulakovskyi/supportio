@@ -130,16 +130,6 @@ class SqlAlchemyBottleneckRepository(BottleneckRepository):
         )
         return result.first() is not None
 
-    async def delete_for_call(self, call_id: uuid.UUID) -> None:
-        if call_id is None:
-            # `WHERE call_id = NULL` is never true, so a None would quietly
-            # match nothing instead of clearing the rows it was meant to.
-            raise ValueError("call_id is required")
-
-        await self._session.execute(
-            delete(BottleneckModel).where(BottleneckModel.call_id == call_id)
-        )
-
     # --- internals ---------------------------------------------------------
 
     @staticmethod

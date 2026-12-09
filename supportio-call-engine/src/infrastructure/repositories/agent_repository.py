@@ -20,10 +20,4 @@ class AgentRepository(ABC):
         """The agent the business service knows by `external_id`."""
 
     @abstractmethod
-    async def list_active(self) -> list[Agent]: ...
-
-    @abstractmethod
-    async def list_all(self) -> list[Agent]: ...
-
-    @abstractmethod
     async def delete(self, agent_id: uuid.UUID) -> None: ...

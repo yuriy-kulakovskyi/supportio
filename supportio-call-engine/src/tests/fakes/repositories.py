@@ -87,12 +87,6 @@ class FakeAgentRepository(AgentRepository):
             (a for a in self.agents.values() if a.external_id == external_id), None
         )
 
-    async def list_active(self) -> list[Agent]:
-        return [a for a in self.agents.values() if a.is_active]
-
-    async def list_all(self) -> list[Agent]:
-        return list(self.agents.values())
-
     async def delete(self, agent_id: uuid.UUID) -> None:
         self.agents.pop(agent_id, None)
 
@@ -104,11 +98,6 @@ class FakePhoneNumberRepository(PhoneNumberRepository):
     async def save(self, phone_number: PhoneNumber) -> PhoneNumber:
         self.numbers[phone_number.id] = phone_number
         return phone_number
-
-    async def get_by_phone_number_id(
-        self, phone_number_id: uuid.UUID
-    ) -> PhoneNumber | None:
-        return self.numbers.get(phone_number_id)
 
     async def get_by_number(self, number: E164Number) -> PhoneNumber | None:
         return next((n for n in self.numbers.values() if n.number == number), None)
@@ -299,9 +288,6 @@ class FakeBottleneckRepository(BottleneckRepository):
         deleted = len(kept) < len(self.bottlenecks)
         self.bottlenecks = kept
         return deleted
-
-    async def delete_for_call(self, call_id: uuid.UUID) -> None:
-        self.bottlenecks = [b for b in self.bottlenecks if b.call_id != call_id]
 
 
 class FakeCallerProfileRepository(CallerProfileRepository):

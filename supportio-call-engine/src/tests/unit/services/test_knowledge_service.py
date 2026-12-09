@@ -11,7 +11,6 @@ from src.domain.value_objects.business import BusinessSlug
 from src.tests.fakes import (
     FakeEmbeddingProvider,
     FakeKnowledgeRepository,
-    at_similarity,
     embedding_at,
 )
 from src.tests.fakes.clock import NOW
@@ -88,18 +87,6 @@ async def test_search_respects_the_limit():
     )
 
     assert [m.knowledge.content for m in matches] == ["c0", "c1"]
-
-
-async def test_top_similarity_is_unfiltered():
-    agent_id = uuid.uuid4()
-    repository = FakeKnowledgeRepository([chunk(agent_id, "x", 1.0)])
-    provider = FakeEmbeddingProvider({"hello": at_similarity(0.1)})
-
-    score = await knowledge_service(repository, provider).top_similarity(
-        agent_id=agent_id, business_id=None, query="hello"
-    )
-
-    assert score == pytest.approx(0.1)
 
 
 async def test_search_sees_the_business_and_the_agents_own_rows_only():

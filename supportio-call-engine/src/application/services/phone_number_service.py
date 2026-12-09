@@ -72,19 +72,3 @@ class PhoneNumberService:
         for phone_number in await self._phone_numbers.list_for_agent(agent_id):
             phone_number.release()
             await self.save(phone_number)
-
-    async def assign(
-        self, number: E164Number, *, provider: str, agent_id: uuid.UUID
-    ) -> PhoneNumber:
-        """Route `number` to `agent_id`, creating the number if it is new."""
-        existing = await self.find_by_number(number)
-        if existing is None:
-            phone_number = PhoneNumber(
-                number=number,
-                provider=provider,
-                agent_id=agent_id,
-                created_at=self._clock.now(),
-            )
-        else:
-            phone_number = existing.reassigned(provider=provider, agent_id=agent_id)
-        return await self.save(phone_number)

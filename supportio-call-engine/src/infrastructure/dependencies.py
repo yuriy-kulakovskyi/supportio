@@ -50,39 +50,24 @@ from src.application.tools.search_resolved_cases_tool import SearchResolvedCases
 from src.application.use_cases.authenticate_webhook import (
     AuthenticateWebhookUseCase,
 )
-from src.application.use_cases.calibrate_knowledge_floor import (
-    CalibrateKnowledgeFloorUseCase,
-)
 from src.application.use_cases.claim_outbox_batch import ClaimOutboxBatchUseCase
 from src.application.use_cases.deactivate_agent import DeactivateAgentUseCase
 from src.application.use_cases.delete_resolved_case import DeleteResolvedCaseUseCase
 from src.application.use_cases.get_outbox_stats import GetOutboxStatsUseCase
 from src.application.use_cases.handle_tool_calls import HandleToolCallsUseCase
-from src.application.use_cases.ingest_knowledge import IngestKnowledgeUseCase
-from src.application.use_cases.list_agent_bottlenecks import (
-    ListAgentBottlenecksUseCase,
-)
-from src.application.use_cases.list_business_bottlenecks import (
-    ListBusinessBottlenecksUseCase,
-)
 from src.application.use_cases.list_outbox_messages import ListOutboxMessagesUseCase
 from src.application.use_cases.process_outbox_message import (
     ProcessOutboxMessageUseCase,
 )
 from src.application.use_cases.record_end_of_call import RecordEndOfCallUseCase
-from src.application.use_cases.register_agent import RegisterAgentUseCase
 from src.application.use_cases.release_outbox_messages import (
     ReleaseOutboxMessagesUseCase,
 )
 from src.application.use_cases.replace_business_knowledge import (
     ReplaceBusinessKnowledgeUseCase,
 )
-from src.application.use_cases.resolve_agent_by_number import (
-    ResolveAgentByNumberUseCase,
-)
 from src.application.use_cases.retry_outbox_message import RetryOutboxMessageUseCase
 from src.application.use_cases.route_inbound_call import RouteInboundCallUseCase
-from src.application.use_cases.search_knowledge import SearchKnowledgeUseCase
 from src.application.use_cases.upsert_agent_from_business import (
     UpsertAgentFromBusinessUseCase,
 )
@@ -526,83 +511,6 @@ def build_delete_resolved_case(session: AsyncSession) -> DeleteResolvedCaseUseCa
     return DeleteResolvedCaseUseCase(
         _services(session).resolved_cases, get_log_context()
     )
-
-
-def build_register_agent(session: AsyncSession) -> RegisterAgentUseCase:
-    services = _services(session)
-    return RegisterAgentUseCase(services.agents, services.phone_numbers)
-
-
-def build_resolve_agent_by_number(
-    session: AsyncSession,
-) -> ResolveAgentByNumberUseCase:
-    services = _services(session)
-    return ResolveAgentByNumberUseCase(services.call_routing, services.agents)
-
-
-def build_ingest_knowledge(session: AsyncSession) -> IngestKnowledgeUseCase:
-    return IngestKnowledgeUseCase(
-        _services(session).knowledge,
-        ChunkingService(settings.knowledge_chunk_max_chars),
-    )
-
-
-def build_search_knowledge(session: AsyncSession) -> SearchKnowledgeUseCase:
-    return SearchKnowledgeUseCase(_services(session).knowledge)
-
-
-def build_calibrate_knowledge_floor(
-    session: AsyncSession,
-) -> CalibrateKnowledgeFloorUseCase:
-    services = _services(session)
-    return CalibrateKnowledgeFloorUseCase(services.call_routing, services.knowledge)
-
-
-def build_list_agent_bottlenecks(
-    session: AsyncSession,
-) -> ListAgentBottlenecksUseCase:
-    return ListAgentBottlenecksUseCase(_services(session).resolved_cases)
-
-
-def build_list_business_bottlenecks(
-    session: AsyncSession,
-) -> ListBusinessBottlenecksUseCase:
-    return ListBusinessBottlenecksUseCase(_services(session).resolved_cases)
-
-
-def build_handle_tool_calls(
-    session: AsyncSession, tool_limit: int = 3
-) -> HandleToolCallsUseCase:
-    services = _services(session)
-    tools = _tools(
-        services.knowledge,
-        services.call_history,
-        services.resolved_cases,
-        services.caller_profiles,
-        limit=tool_limit,
-    )
-    return HandleToolCallsUseCase(
-        ToolRegistry(tools),
-        services.call_routing,
-        tool_timeout_seconds=settings.tool_timeout_seconds,
-    )
-
-
-def build_record_end_of_call(session: AsyncSession) -> RecordEndOfCallUseCase:
-    services = _services(session)
-    return RecordEndOfCallUseCase(
-        services.call_routing,
-        services.call_history,
-        services.outbox,
-        extraction_enabled=settings.bottleneck_extraction_enabled,
-        caller_profile_enabled=settings.caller_profile_enabled,
-    )
-
-
-# --- outbox: the worker and its admin CLI -------------------------------------
-# The worker is an entry point like the CLIs: it owns one session per unit of
-# work and builds what it needs for it here. Unlike the CLIs it does scope its
-# logs, per message, so it gets the log context.
 
 
 def _jobs(services: _Services) -> JobRegistry:

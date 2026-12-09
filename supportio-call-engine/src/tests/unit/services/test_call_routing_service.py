@@ -94,23 +94,3 @@ async def test_agent_without_a_business_raises():
 async def test_business_of_a_missing_agent_raises():
     with pytest.raises(AgentNotFoundError):
         await make_service().resolve_business_id(uuid.uuid4())
-
-
-async def test_registered_agent_ignores_whether_the_number_or_agent_is_active():
-    agent = Agent(created_at=NOW, name="Bot", is_active=False)
-
-    service = make_service(agent, routed(agent.id, is_active=False))
-
-    assert await service.registered_agent_id(DIALLED) == agent.id
-
-
-async def test_registered_agent_of_an_unknown_number_raises():
-    with pytest.raises(PhoneNumberNotFoundError):
-        await make_service().registered_agent_id(DIALLED)
-
-
-async def test_registered_agent_of_an_unassigned_number_raises():
-    number = PhoneNumber(created_at=NOW, number=DIALLED, agent_id=None)
-
-    with pytest.raises(PhoneNumberNotRoutableError):
-        await make_service(number=number).registered_agent_id(DIALLED)

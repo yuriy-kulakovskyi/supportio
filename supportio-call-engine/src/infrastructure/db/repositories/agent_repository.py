@@ -35,19 +35,5 @@ class SqlAlchemyAgentRepository(AgentRepository):
         )
         return mappers.agent_to_entity(model) if model else None
 
-    async def list_active(self) -> list[Agent]:
-        result = await self._session.scalars(
-            select(AgentModel)
-            .where(AgentModel.is_active.is_(True))
-            .order_by(AgentModel.created_at.desc())
-        )
-        return [mappers.agent_to_entity(model) for model in result]
-
-    async def list_all(self) -> list[Agent]:
-        result = await self._session.scalars(
-            select(AgentModel).order_by(AgentModel.created_at.desc())
-        )
-        return [mappers.agent_to_entity(model) for model in result]
-
     async def delete(self, agent_id: uuid.UUID) -> None:
         await self._session.execute(delete(AgentModel).where(AgentModel.id == agent_id))

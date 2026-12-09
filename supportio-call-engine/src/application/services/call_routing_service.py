@@ -56,19 +56,6 @@ class CallRoutingService:
             raise AgentInactiveError(phone_number.agent_id)
         return phone_number.agent_id
 
-    async def registered_agent_id(self, number: E164Number) -> uuid.UUID:
-        """The agent a number points at, whether or not it could take a call.
-
-        For operator tooling that prepares an agent before it goes live, such
-        as loading its knowledge: an inactive number or agent is fine there.
-        """
-        phone_number = await self._phone_numbers.get_by_number(number)
-        if phone_number is None:
-            raise PhoneNumberNotFoundError(number)
-        if phone_number.agent_id is None:
-            raise PhoneNumberNotRoutableError(number)
-        return phone_number.agent_id
-
     async def resolve_business_id(self, agent_id: uuid.UUID) -> BusinessSlug:
         """The business this agent shares its learning with.
 

@@ -11,11 +11,6 @@ class PhoneNumberRepository(ABC):
         """Insert or update, returning the persisted entity."""
 
     @abstractmethod
-    async def get_by_phone_number_id(
-        self, phone_number_id: uuid.UUID
-    ) -> PhoneNumber | None: ...
-
-    @abstractmethod
     async def get_by_number(self, number: E164Number) -> PhoneNumber | None: ...
 
     @abstractmethod

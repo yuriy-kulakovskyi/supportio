@@ -27,8 +27,7 @@ MAX_FIELD_CHARS = 2000
 # unrelated problem -- the knowledge-base risk, not the narrow caller-scoped
 # one that justifies the 0.75 floor in call history. The blast radius is
 # every agent of the business, which only strengthens the case for this
-# floor. Set accordingly; re-measure with `python -m src.cli.calibrate`
-# against real content.
+# floor. Set accordingly; re-measure against real content before changing it.
 DEFAULT_MIN_SIMILARITY = 0.80
 
 EXTRACTION_PROMPT = """You read a finished customer-support call and record
@@ -166,26 +165,6 @@ class ResolvedCaseService:
         # `replace_for_call` provides, destructive.
         learned = await self._repository.replace_for_call(call_id, entities)
         return ExtractionOutcome(learned=learned)
-
-    async def list_for_agent(
-        self, agent_id: uuid.UUID, *, limit: int = 50, offset: int = 0
-    ) -> list[Bottleneck]:
-        return await self._repository.list_for_agent(
-            agent_id, limit=limit, offset=offset
-        )
-
-    async def list_for_business(
-        self,
-        *,
-        business_id: BusinessSlug | None,
-        agent_id: uuid.UUID,
-        limit: int = 50,
-        offset: int = 0,
-    ) -> list[Bottleneck]:
-        """Exactly the rows a live call of this agent would retrieve."""
-        return await self._repository.list_for_business(
-            business_id=business_id, agent_id=agent_id, limit=limit, offset=offset
-        )
 
     async def list_for_call(self, call_id: uuid.UUID) -> list[Bottleneck]:
         return await self._repository.list_for_call(call_id)
