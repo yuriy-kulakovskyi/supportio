@@ -67,6 +67,7 @@ Each feature is a module under `src/modules/<name>/`:
 | `domain/entities/`, `domain/value_objects/`, `domain/errors/` | Entities, value objects, domain errors. No Nest, no Drizzle. |
 | `application/services/` | The **only** layer that touches repositories. |
 | `application/usecases/` | One user action each; calls services, never another use case. |
+| `application/registries/` | In-memory maps other modules fill at start-up (e.g. message handlers by type), so this module never imports them. Not services: they hold no domain operation and touch no repository. |
 | `application/handlers/dto/` | Zod schemas for request bodies, with the type inferred from the schema. |
 | `application/handlers/presenters/` | `toXDto(entity)`: entity → plain response DTO. |
 | `controllers/` | Controllers only: parse input, call **one** use case, return a presenter's DTO. |
