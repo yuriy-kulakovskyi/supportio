@@ -1,7 +1,7 @@
 # Knowledge snapshots: the portal writes them, the engine reads them.
 resource "aws_s3_bucket" "knowledge" {
   # The account id keeps the name unique without a random suffix.
-  bucket = "supportio-knowledge-${data.aws_caller_identity.current.account_id}"
+  bucket = "${local.prefix}-knowledge-${data.aws_caller_identity.current.account_id}"
 }
 
 resource "aws_s3_bucket_public_access_block" "knowledge" {

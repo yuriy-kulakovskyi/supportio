@@ -28,3 +28,21 @@ variable "alert_email" {
   description = "Where alerts go (dead letters on either queue). Set in terraform.tfvars."
   type        = string
 }
+
+# One workspace per environment (`terraform workspace select dev|prod`); the
+# workspace name is the environment, so dev settings can never be planned into
+# prod's state. Every resource name carries it, and each environment's service
+# users can touch only that environment's queues and bucket.
+locals {
+  environment = terraform.workspace
+  prefix      = "supportio-${local.environment}"
+}
+
+resource "terraform_data" "environment" {
+  lifecycle {
+    precondition {
+      condition     = contains(["dev", "prod"], terraform.workspace)
+      error_message = "Select the dev or prod workspace (terraform workspace select dev); default holds only the old, unprefixed resources."
+    }
+  }
+}

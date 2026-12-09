@@ -1,3 +1,7 @@
+output "environment" {
+  value = local.environment
+}
+
 output "region" {
   value = var.region
 }

@@ -12,7 +12,7 @@ locals {
 resource "aws_cloudwatch_metric_alarm" "dead_letters" {
   for_each = local.dead_letter_queues
 
-  alarm_name        = "supportio-${each.key}-dead-letters"
+  alarm_name        = "${local.prefix}-${each.key}-dead-letters"
   alarm_description = "Messages failed five times and wait in ${each.value}."
   namespace         = "AWS/SQS"
   metric_name       = "ApproximateNumberOfMessagesVisible"
@@ -28,7 +28,7 @@ resource "aws_cloudwatch_metric_alarm" "dead_letters" {
 }
 
 resource "aws_sns_topic" "alerts" {
-  name = "supportio-alerts"
+  name = "${local.prefix}-alerts"
 }
 
 # Confirm it from the email AWS sends; nothing arrives before that.
@@ -39,8 +39,8 @@ resource "aws_sns_topic_subscription" "alerts_email" {
 }
 
 resource "aws_cloudwatch_event_rule" "alarms" {
-  name        = "supportio-alarms"
-  description = "Supportio alarms going into ALARM."
+  name        = "${local.prefix}-alarms"
+  description = "Supportio ${local.environment} alarms going into ALARM."
 
   event_pattern = jsonencode({
     source        = ["aws.cloudwatch"]
@@ -61,7 +61,7 @@ resource "aws_cloudwatch_event_target" "alarms_to_email" {
       reason = "$.detail.state.reason"
       time   = "$.time"
     }
-    input_template = "\"Supportio alert at <time>: <alarm>. <reason> Check the dead-letter queue in the AWS console.\""
+    input_template = "\"Supportio ${local.environment} alert at <time>: <alarm>. <reason> Check the dead-letter queue in the AWS console.\""
   }
 }
 

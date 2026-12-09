@@ -14,8 +14,9 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project   = "supportio"
-      ManagedBy = "terraform"
+      Project     = "supportio"
+      Environment = terraform.workspace
+      ManagedBy   = "terraform"
     }
   }
 }

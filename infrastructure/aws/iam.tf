@@ -17,7 +17,7 @@ locals {
 # ---- Call engine -------------------------------------------------------------
 
 resource "aws_iam_user" "engine" {
-  name = "supportio-engine"
+  name = "${local.prefix}-engine"
 }
 
 data "aws_iam_policy_document" "engine" {
@@ -50,7 +50,7 @@ data "aws_iam_policy_document" "engine" {
 }
 
 resource "aws_iam_user_policy" "engine" {
-  name   = "supportio-engine"
+  name   = "${local.prefix}-engine"
   user   = aws_iam_user.engine.name
   policy = data.aws_iam_policy_document.engine.json
 }
@@ -58,7 +58,7 @@ resource "aws_iam_user_policy" "engine" {
 # ---- Portal ------------------------------------------------------------------
 
 resource "aws_iam_user" "portal" {
-  name = "supportio-portal"
+  name = "${local.prefix}-portal"
 }
 
 data "aws_iam_policy_document" "portal" {
@@ -91,7 +91,7 @@ data "aws_iam_policy_document" "portal" {
 }
 
 resource "aws_iam_user_policy" "portal" {
-  name   = "supportio-portal"
+  name   = "${local.prefix}-portal"
   user   = aws_iam_user.portal.name
   policy = data.aws_iam_policy_document.portal.json
 }
