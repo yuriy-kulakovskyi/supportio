@@ -1,9 +1,15 @@
 // @ts-check
-import eslint from '@eslint/js';
-import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
-import globals from 'globals';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import tseslint from 'typescript-eslint';
+
+// This config lives outside the project it lints, so plain imports would look
+// for the plugins next to this file; they are installed in the project.
+const projectRoot = resolve(import.meta.dirname, '../../../supportio-portal/api');
+const require = createRequire(resolve(projectRoot, 'package.json'));
+const eslint = require('@eslint/js');
+const eslintPluginPrettierRecommended = require('eslint-plugin-prettier/recommended');
+const globals = require('globals');
+const tseslint = require('typescript-eslint');
 
 export default tseslint.config(
   {
@@ -21,8 +27,7 @@ export default tseslint.config(
       sourceType: 'commonjs',
       parserOptions: {
         projectService: true,
-        // The config lives four levels below the project root it lints.
-        tsconfigRootDir: resolve(import.meta.dirname, '../../../..'),
+        tsconfigRootDir: projectRoot,
       },
     },
   },

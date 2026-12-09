@@ -50,7 +50,7 @@ services:
         # Baked into the image; keep it equal to EMBEDDING_MODEL in the .env.
         EMBEDDING_MODEL: intfloat/multilingual-e5-base
     image: supportio-call-engine:local
-    command: ["alembic", "-c", "/app/infrastructure/tools/alembic.ini", "upgrade", "head"]
+    command: ["alembic", "-c", "/app/infrastructure/tools/call-engine/alembic.ini", "upgrade", "head"]
     env_file: &call-engine-env-file ../../supportio-call-engine/.env
     environment: &call-engine-env
       # The .env points at the host port (localhost:5433); inside Compose the
@@ -100,6 +100,52 @@ services:
     # On SIGTERM it finishes the message in hand (an LLM call can take a
     # while) before exiting; anything cut off is retried after its lease.
     stop_grace_period: 45s
+    restart: unless-stopped
+
+  # One-off, like call-engine-migrate: the portal API starts only after its
+  # schema is at the latest migration.
+  portal-migrate:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/portal.Dockerfile
+      target: migrate
+    image: supportio-portal-migrate:local
+    env_file: &portal-env-file ../../supportio-portal/api/.env.local
+    environment: &portal-env
+      # The .env.local points at the host port (localhost:5434); inside
+      # Compose the database is reached by service name on its own port.
+      DATABASE_URL: postgresql://postgres:postgres@portal-postgres:5432/supportio_portal
+    depends_on:
+      portal-postgres:
+        condition: service_healthy
+    restart: "no"
+
+  portal-api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/portal.Dockerfile
+      target: runtime
+    image: supportio-portal-api:local
+    env_file: *portal-env-file
+    environment: *portal-env
+    ports:
+      - "3000:3000"
+    depends_on:
+      portal-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # No health route yet: any answer below 500 means Nest is serving.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/').then((r) => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    # On SIGTERM the outbox relay finishes its batch first.
+    stop_grace_period: 30s
     restart: unless-stopped
 
 volumes:

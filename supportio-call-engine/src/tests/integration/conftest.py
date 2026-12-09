@@ -19,7 +19,11 @@ from src.config import settings
 
 PGVECTOR_IMAGE = "pgvector/pgvector:pg17"
 ALEMBIC_INI = (
-    Path(__file__).resolve().parents[4] / "infrastructure" / "tools" / "alembic.ini"
+    Path(__file__).resolve().parents[4]
+    / "infrastructure"
+    / "tools"
+    / "call-engine"
+    / "alembic.ini"
 )
 
 

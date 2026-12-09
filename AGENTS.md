@@ -44,9 +44,9 @@ Every call goes down this chain one step at a time. No layer skips one, and no l
 ### Conventions
 - Comments and docstrings explain *why*. Never put planning task ids (e.g. "DEV-1", "P1-3") in code, comments or config.
 - Tests live in `src/tests/`: `unit/` uses the fakes in `src/tests/fakes/`, and `integration/` runs against a real pgvector container. Health endpoints don't get tests.
-- The project tooling lives in `infrastructure/tools/` (`pyproject.toml`, `uv.lock`, `alembic.ini`). Run commands from `supportio-call-engine/`:
+- The project tooling lives in `infrastructure/tools/call-engine/` (`pyproject.toml`, `uv.lock`, `alembic.ini`). Run commands from `supportio-call-engine/`:
   ```bash
-  T=../infrastructure/tools
+  T=../infrastructure/tools/call-engine
   uv run --project $T pytest -c $T/pyproject.toml
   uv run --project $T ruff check --config $T/pyproject.toml . && uv run --project $T ruff format --config $T/pyproject.toml .
   uv run --project $T pyright -p $T
@@ -81,7 +81,7 @@ Outside modules: `src/shared/` (errors, filters, interceptors, pipes, interfaces
 - `src/shared/transactions/` holds `TransactionService`, which every module's use cases may call; its Drizzle runner lives in `src/drizzle/`, its Nest wiring in `src/infrastructure/transactions/`.
 - Messages to the call engine (outbox, relay, queue) are a module like any other, `src/modules/messaging/`; other modules import its `OutboxService`.
 - `src/shared/` never imports from a module. Module-specific helpers (mappers, presenters) stay inside their module.
-- Import through the aliases `@modules`, `@shared`, `@infrastructure`, `@presentation`, `@drizzle`. A new alias goes into **both** `src/infrastructure/tools/nest/tsconfig.json` and Jest's `moduleNameMapper` in `package.json`.
+- Import through the aliases `@modules`, `@shared`, `@infrastructure`, `@presentation`, `@drizzle`. A new alias goes into **both** `infrastructure/tools/portal-api/tsconfig.json` and Jest's `moduleNameMapper` in `package.json`.
 - Every provider is `@Injectable()` **and** listed in its module's `providers`; boot the app once after adding one.
 
 ### Errors and responses
