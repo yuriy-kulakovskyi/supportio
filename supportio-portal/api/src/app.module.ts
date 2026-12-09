@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 
 import { AgentModule } from '@modules/agent/agent.module';
+import { BottleneckModule } from '@modules/bottleneck/bottleneck.module';
 import { BusinessModule } from '@modules/business/business.module';
 import { CallerProfileModule } from '@modules/caller_profile/caller-profile.module';
 import { KnowledgeModule } from '@modules/knowledge/knowledge.module';
@@ -37,6 +38,7 @@ import { SuccessResponseInterceptor } from '@shared/interceptors/success-respons
     KnowledgeModule,
     MessagingModule,
     CallerProfileModule,
+    BottleneckModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: IpThrottlerGuard },

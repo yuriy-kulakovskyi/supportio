@@ -1,0 +1,343 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e475c5fc-c8f6-48e0-a07a-124d3ba6a288",
+  "prevIds": [
+    "a1105ae5-aed3-4c36-8425-08c1832b9837"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bottleneck"
+      ],
+      "writes": [
+        "s|tbl|public.bottleneck",
+        "n|tbl|public.bottleneck",
+        "e|tbl|public.bottleneck",
+        "n|rel|public.bottleneck",
+        "n|type|public.bottleneck",
+        "n|rel|public.bottleneck_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bottleneck",
+        "bottleneck_business_learned_idx"
+      ],
+      "writes": [
+        "s|idx|public.bottleneck_business_learned_idx",
+        "n|idx|public.bottleneck_business_learned_idx",
+        "e|idx|public.bottleneck_business_learned_idx",
+        "n|rel|public.bottleneck_business_learned_idx"
+      ],
+      "reads": [
+        "n|tbl|public.bottleneck",
+        "n|sch|public",
+        "n|col|public.bottleneck.businessId",
+        "n|col|public.bottleneck.learnedAt",
+        "n|col|public.bottleneck.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bottleneck"
+      ],
+      "writes": [
+        "s|fk|public.bottleneck.bottleneck_businessId_business_account_id_fkey",
+        "n|fk|public.bottleneck.bottleneck_businessId_business_account_id_fkey",
+        "e|fk|public.bottleneck.bottleneck_businessId_business_account_id_fkey",
+        "n|con|public.bottleneck.bottleneck_businessId_business_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bottleneck",
+        "n|sch|public",
+        "n|tbl|public.business_account",
+        "n|sch|public",
+        "n|col|public.bottleneck.businessId",
+        "n|col|public.business_account.id",
+        "e|uniqueness|public.business_account.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bottleneck"
+      ],
+      "writes": [
+        "s|fk|public.bottleneck.bottleneck_agentId_agent_id_fkey",
+        "n|fk|public.bottleneck.bottleneck_agentId_agent_id_fkey",
+        "e|fk|public.bottleneck.bottleneck_agentId_agent_id_fkey",
+        "n|con|public.bottleneck.bottleneck_agentId_agent_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bottleneck",
+        "n|sch|public",
+        "n|tbl|public.agent",
+        "n|sch|public",
+        "n|col|public.bottleneck.agentId",
+        "n|col|public.agent.id",
+        "e|uniqueness|public.agent.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bottleneck",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "businessId",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "agentId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "callId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "problem",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "resolution",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "learnedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "createdAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "deletedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "bottleneck_business_learned_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "businessId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "learnedAt",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"deletedAt\" IS NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "bottleneck_businessId_business_account_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "businessId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "business_account",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "bottleneck_agentId_agent_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "agentId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "agent",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "bottleneck_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

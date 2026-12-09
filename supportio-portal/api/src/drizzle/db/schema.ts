@@ -171,3 +171,38 @@ export const callerProfiles = pgTable(
       .where(sql`${table.deletedAt} IS NULL`),
   ],
 );
+
+// A problem an agent resolved on a call, and how: learned by the call engine
+// and shown so the business can review it. The engine is the source of truth;
+// the business can only delete a case, never edit one.
+export const bottlenecks = pgTable(
+  'bottleneck',
+  {
+    // The engine's id, so a re-delivered call maps to the same case and a
+    // deletion can name it back to the engine.
+    id: uuid().primaryKey(),
+    businessId: varchar({ length: 64 })
+      .notNull()
+      .references(() => businessAccounts.id),
+    // The agent that learned it on the call. Deleted agents are kept, so the
+    // case still shows who learned it.
+    agentId: uuid()
+      .notNull()
+      .references(() => agents.id),
+    // The engine's call id; it references the call table once that exists.
+    callId: uuid().notNull(),
+    problem: text().notNull(),
+    resolution: text().notNull(),
+    // When the call it was learned on ended.
+    learnedAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    // Kept after a deletion, so a re-delivered call never brings it back.
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    // The business's list: visible cases, newest first.
+    index('bottleneck_business_learned_idx')
+      .on(table.businessId, table.learnedAt.desc(), table.id.desc())
+      .where(sql`${table.deletedAt} IS NULL`),
+  ],
+);
