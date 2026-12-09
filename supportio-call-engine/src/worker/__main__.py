@@ -1,5 +1,6 @@
 """The worker: runs the follow-up work the webhook queued, sends events, and
-applies the portal's messages (agent changes, knowledge snapshots) from SQS.
+applies the portal's messages (agent changes, knowledge snapshots, deleted
+resolved cases) from SQS.
 
     uv run python -m src.worker
 
@@ -35,6 +36,7 @@ from src.infrastructure.db.session import async_session_factory, engine
 from src.infrastructure.dependencies import (
     build_claim_outbox_batch,
     build_deactivate_agent,
+    build_delete_resolved_case,
     build_get_outbox_stats,
     build_process_outbox_message,
     build_release_outbox_messages,
@@ -77,6 +79,7 @@ async def inbound_unit_of_work() -> AsyncIterator[InboundUseCases]:
                 upsert=build_upsert_agent_from_business(session),
                 deactivate=build_deactivate_agent(session),
                 replace_knowledge=build_replace_business_knowledge(session),
+                delete_resolved_case=build_delete_resolved_case(session),
             )
             await session.commit()
 

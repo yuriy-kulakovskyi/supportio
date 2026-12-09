@@ -142,3 +142,26 @@ async def test_failed_replace_keeps_what_was_learned_before(session):
     assert [b.problem for b in await repository.list_for_agent(me.id)] == [
         "learned first"
     ]
+
+
+async def test_delete_removes_one_case_of_that_business_only(session):
+    agent = await saved_agent(session, ACME)
+    stranger = await saved_agent(session, GLOBEX)
+    repository = SqlAlchemyBottleneckRepository(session)
+    [doomed, _, theirs] = await repository.save_many(
+        [
+            case(agent.id, ACME, "doomed"),
+            case(agent.id, ACME, "kept"),
+            case(stranger.id, GLOBEX, "theirs"),
+        ]
+    )
+
+    assert await repository.delete(doomed.id, ACME)
+    assert not await repository.delete(doomed.id, ACME)
+    assert not await repository.delete(theirs.id, ACME)
+
+    remaining = await repository.list_for_agent(agent.id)
+    assert [b.problem for b in remaining] == ["kept"]
+    assert [b.problem for b in await repository.list_for_agent(stranger.id)] == [
+        "theirs"
+    ]

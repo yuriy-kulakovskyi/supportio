@@ -137,6 +137,17 @@ class SqlAlchemyBottleneckRepository(BottleneckRepository):
         )
         return [mappers.bottleneck_to_entity(model) for model in result]
 
+    async def delete(self, bottleneck_id: uuid.UUID, business_id: BusinessSlug) -> bool:
+        result = await self._session.execute(
+            delete(BottleneckModel)
+            .where(
+                BottleneckModel.id == bottleneck_id,
+                BottleneckModel.business_id == str(business_id),
+            )
+            .returning(BottleneckModel.id)
+        )
+        return result.first() is not None
+
     async def delete_for_call(self, call_id: uuid.UUID) -> None:
         if call_id is None:
             # `WHERE call_id = NULL` is never true, so a None would quietly

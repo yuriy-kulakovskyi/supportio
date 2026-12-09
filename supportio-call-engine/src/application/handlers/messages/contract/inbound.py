@@ -87,12 +87,23 @@ class KnowledgeUpdated(_Strict):
     documents: list[KnowledgeDocumentEntry]
 
 
-InboundPayload = AgentUpserted | AgentDeleted | KnowledgeUpdated
+class BottleneckDeleted(_Strict):
+    """The business deleted a case its agents learned on a call, so no agent
+    should use it again. An id this service doesn't know changes nothing."""
+
+    # The id this service gave the case, which `call.recorded` carried.
+    bottleneck_id: uuid.UUID
+    business_id: str
+    deleted_at: AwareDatetime
+
+
+InboundPayload = AgentUpserted | AgentDeleted | KnowledgeUpdated | BottleneckDeleted
 
 _INBOUND: dict[tuple[str, int], type[_Strict]] = {
     ("agent.upserted", 1): AgentUpserted,
     ("agent.deleted", 1): AgentDeleted,
     ("knowledge.updated", 1): KnowledgeUpdated,
+    ("bottleneck.deleted", 1): BottleneckDeleted,
 }
 
 

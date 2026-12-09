@@ -1,6 +1,7 @@
 """The handler for the portal's messages, with storage faked out."""
 
 import json
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -17,20 +18,24 @@ from src.application.services.knowledge_snapshot_service import (
     KnowledgeSnapshotService,
 )
 from src.application.use_cases.deactivate_agent import DeactivateAgentUseCase
+from src.application.use_cases.delete_resolved_case import DeleteResolvedCaseUseCase
 from src.application.use_cases.replace_business_knowledge import (
     ReplaceBusinessKnowledgeUseCase,
 )
 from src.application.use_cases.upsert_agent_from_business import (
     UpsertAgentFromBusinessUseCase,
 )
+from src.domain.entities.bottleneck import Bottleneck
 from src.domain.value_objects.business import BusinessSlug
 from src.tests.fakes import (
     FakeAgentRepository,
+    FakeBottleneckRepository,
     FakeKnowledgeRepository,
     FakeKnowledgeSnapshotRepository,
     FakePhoneNumberRepository,
+    embedding_at,
 )
-from src.tests.fakes.clock import FixedClock
+from src.tests.fakes.clock import NOW, FixedClock
 from src.tests.fakes.document_store import FakeDocumentStore
 from src.tests.fakes.locks import FakeLocks
 from src.tests.fakes.log_context import RecordingLogContext
@@ -38,6 +43,7 @@ from src.tests.fakes.services import (
     agent_service,
     knowledge_service,
     phone_number_service,
+    resolved_case_service,
 )
 
 EXAMPLES = Path("src/application/handlers/messages/contract/examples")
@@ -55,6 +61,7 @@ class World:
         self.agents = FakeAgentRepository()
         numbers = FakePhoneNumberRepository()
         self.knowledge = FakeKnowledgeRepository()
+        self.bottlenecks = FakeBottleneckRepository()
         self.documents = FakeDocumentStore(
             {
                 d["s3_key"]: f"About {d['title']}."
@@ -84,6 +91,10 @@ class World:
                 RecordingLogContext(),
                 max_bytes=max_bytes,
                 max_chunks=40_000,
+            ),
+            delete_resolved_case=DeleteResolvedCaseUseCase(
+                resolved_case_service(self.bottlenecks, clock=clock),
+                RecordingLogContext(),
             ),
         )
         self.units = 0
@@ -207,3 +218,26 @@ async def test_a_missing_document_is_worth_another_try():
         await world.handle(json.dumps(example("knowledge.updated")))
 
     assert not isinstance(raised.value, UnreadableMessageError)
+
+
+async def test_applies_a_deleted_resolved_case():
+    world = World()
+    message = example("bottleneck.deleted")
+    payload = message["payload"]
+    world.bottlenecks.bottlenecks.append(
+        Bottleneck(
+            id=uuid.UUID(payload["bottleneck_id"]),
+            problem="Wants to move a booking.",
+            resolution="Rebooked to Friday.",
+            embedding=embedding_at(0.9),
+            agent_id=uuid.uuid4(),
+            business_id=BusinessSlug(payload["business_id"]),
+            created_at=NOW,
+        )
+    )
+
+    await world.handle(json.dumps(message))
+    # A redelivery finds nothing and is acknowledged all the same.
+    await world.handle(json.dumps(message))
+
+    assert world.bottlenecks.bottlenecks == []

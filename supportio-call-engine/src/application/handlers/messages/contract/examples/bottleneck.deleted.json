@@ -1,0 +1,11 @@
+{
+  "event_id": "5c7e2a91-0d4b-4f3a-8e6c-9b1d2f3a4e5c",
+  "type": "bottleneck.deleted",
+  "version": 1,
+  "occurred_at": "2026-12-09T12:00:00.000Z",
+  "payload": {
+    "bottleneck_id": "b6d4e1f2-3a5c-4b7d-9e8f-1a2b3c4d5e6f",
+    "business_id": "684b9560e2f1",
+    "deleted_at": "2026-12-09T12:00:00.000Z"
+  }
+}

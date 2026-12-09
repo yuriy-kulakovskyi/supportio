@@ -298,6 +298,16 @@ class FakeBottleneckRepository(BottleneckRepository):
         ]
         return visible[offset : offset + limit]
 
+    async def delete(self, bottleneck_id: uuid.UUID, business_id: BusinessSlug) -> bool:
+        kept = [
+            b
+            for b in self.bottlenecks
+            if not (b.id == bottleneck_id and b.business_id == business_id)
+        ]
+        deleted = len(kept) < len(self.bottlenecks)
+        self.bottlenecks = kept
+        return deleted
+
     async def delete_for_call(self, call_id: uuid.UUID) -> None:
         self.bottlenecks = [b for b in self.bottlenecks if b.call_id != call_id]
 

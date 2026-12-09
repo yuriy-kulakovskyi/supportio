@@ -55,6 +55,7 @@ from src.application.use_cases.calibrate_knowledge_floor import (
 )
 from src.application.use_cases.claim_outbox_batch import ClaimOutboxBatchUseCase
 from src.application.use_cases.deactivate_agent import DeactivateAgentUseCase
+from src.application.use_cases.delete_resolved_case import DeleteResolvedCaseUseCase
 from src.application.use_cases.get_outbox_stats import GetOutboxStatsUseCase
 from src.application.use_cases.handle_tool_calls import HandleToolCallsUseCase
 from src.application.use_cases.ingest_knowledge import IngestKnowledgeUseCase
@@ -490,6 +491,12 @@ def build_deactivate_agent(session: AsyncSession) -> DeactivateAgentUseCase:
     services = _services(session)
     return DeactivateAgentUseCase(
         services.agents, services.phone_numbers, get_log_context()
+    )
+
+
+def build_delete_resolved_case(session: AsyncSession) -> DeleteResolvedCaseUseCase:
+    return DeleteResolvedCaseUseCase(
+        _services(session).resolved_cases, get_log_context()
     )
 
 

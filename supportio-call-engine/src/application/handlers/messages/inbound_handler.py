@@ -12,18 +12,24 @@ from dataclasses import dataclass
 from src.application.handlers.messages.contract import (
     AgentDeleted,
     AgentUpserted,
+    BottleneckDeleted,
     InboundPayload,
     UnreadableMessageError,
     parse_inbound,
 )
 from src.application.handlers.messages.mapping import (
     to_deactivate_command,
+    to_delete_resolved_case_command,
     to_replace_knowledge_command,
     to_upsert_command,
 )
 from src.application.use_cases.deactivate_agent import (
     DeactivateAgentCommand,
     DeactivateAgentUseCase,
+)
+from src.application.use_cases.delete_resolved_case import (
+    DeleteResolvedCaseCommand,
+    DeleteResolvedCaseUseCase,
 )
 from src.application.use_cases.replace_business_knowledge import (
     ReplaceBusinessKnowledgeCommand,
@@ -39,6 +45,7 @@ Command = (
     UpsertAgentFromBusinessCommand
     | DeactivateAgentCommand
     | ReplaceBusinessKnowledgeCommand
+    | DeleteResolvedCaseCommand
 )
 
 
@@ -47,6 +54,7 @@ class InboundUseCases:
     upsert: UpsertAgentFromBusinessUseCase
     deactivate: DeactivateAgentUseCase
     replace_knowledge: ReplaceBusinessKnowledgeUseCase
+    delete_resolved_case: DeleteResolvedCaseUseCase
 
 
 # One transaction per message, committed on a clean exit only.
@@ -79,6 +87,8 @@ class InboundMessageHandler:
                 await use_cases.upsert.execute(command)
             elif isinstance(command, DeactivateAgentCommand):
                 await use_cases.deactivate.execute(command)
+            elif isinstance(command, DeleteResolvedCaseCommand):
+                await use_cases.delete_resolved_case.execute(command)
             else:
                 try:
                     await use_cases.replace_knowledge.execute(command)
@@ -93,4 +103,6 @@ def _to_command(payload: InboundPayload) -> Command:
         return to_upsert_command(payload)
     if isinstance(payload, AgentDeleted):
         return to_deactivate_command(payload)
+    if isinstance(payload, BottleneckDeleted):
+        return to_delete_resolved_case_command(payload)
     return to_replace_knowledge_command(payload)

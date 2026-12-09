@@ -1,6 +1,7 @@
 from src.application.handlers.messages.contract.inbound import (
     AgentDeleted,
     AgentUpserted,
+    BottleneckDeleted,
     Envelope,
     InboundPayload,
     KnowledgeDocumentEntry,
@@ -14,6 +15,7 @@ from src.application.handlers.messages.contract.inbound import (
 __all__ = [
     "AgentDeleted",
     "AgentUpserted",
+    "BottleneckDeleted",
     "Envelope",
     "InboundPayload",
     "KnowledgeDocumentEntry",

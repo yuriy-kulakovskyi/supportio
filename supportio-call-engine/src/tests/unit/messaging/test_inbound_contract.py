@@ -9,6 +9,7 @@ import pytest
 from src.application.handlers.messages.contract import (
     AgentDeleted,
     AgentUpserted,
+    BottleneckDeleted,
     KnowledgeUpdated,
     UnreadableMessageError,
     UnsupportedMessageError,
@@ -35,6 +36,13 @@ def test_the_deleted_example_parses():
     _, payload = parse_inbound(example("agent.deleted"))
 
     assert isinstance(payload, AgentDeleted)
+
+
+def test_the_bottleneck_deleted_example_parses():
+    _, payload = parse_inbound(example("bottleneck.deleted"))
+
+    assert isinstance(payload, BottleneckDeleted)
+    assert str(payload.bottleneck_id) == "b6d4e1f2-3a5c-4b7d-9e8f-1a2b3c4d5e6f"
 
 
 def test_the_secret_is_optional():

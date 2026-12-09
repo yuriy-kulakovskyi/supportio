@@ -4,10 +4,12 @@ the domain refuses (a malformed number or business id)."""
 from src.application.handlers.messages.contract import (
     AgentDeleted,
     AgentUpserted,
+    BottleneckDeleted,
     KnowledgeUpdated,
 )
 from src.application.services.phone_number_service import NumberRoute
 from src.application.use_cases.deactivate_agent import DeactivateAgentCommand
+from src.application.use_cases.delete_resolved_case import DeleteResolvedCaseCommand
 from src.application.use_cases.replace_business_knowledge import (
     ReplaceBusinessKnowledgeCommand,
     SnapshotDocument,
@@ -75,4 +77,13 @@ def to_replace_knowledge_command(
             )
             for document in payload.documents
         ],
+    )
+
+
+def to_delete_resolved_case_command(
+    payload: BottleneckDeleted,
+) -> DeleteResolvedCaseCommand:
+    return DeleteResolvedCaseCommand(
+        bottleneck_id=payload.bottleneck_id,
+        business_id=BusinessSlug(payload.business_id),
     )

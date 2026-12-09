@@ -38,6 +38,9 @@ class FakeBottleneckRepository(BottleneckRepository):
     async def list_for_business(self, *, business_id, agent_id, limit=50, offset=0):
         raise NotImplementedError
 
+    async def delete(self, bottleneck_id, business_id):
+        raise NotImplementedError
+
     async def delete_for_call(self, call_id):
         raise NotImplementedError
 

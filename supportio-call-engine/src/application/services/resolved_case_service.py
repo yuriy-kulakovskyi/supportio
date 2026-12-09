@@ -187,6 +187,10 @@ class ResolvedCaseService:
             business_id=business_id, agent_id=agent_id, limit=limit, offset=offset
         )
 
+    async def delete(self, bottleneck_id: uuid.UUID, business_id: BusinessSlug) -> bool:
+        """Forget one case of that business; False when it had none by that id."""
+        return await self._repository.delete(bottleneck_id, business_id)
+
     async def search(
         self,
         *,
