@@ -1,0 +1,69 @@
+# The engine's database. Reachable only inside the cluster, as
+# engine-postgres:5432; the data outlives the pod on its own volume.
+apiVersion: v1
+kind: Service
+metadata:
+  name: engine-postgres
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: engine-postgres
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: engine-postgres
+spec:
+  serviceName: engine-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: engine-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: engine-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg17
+          envFrom:
+            - secretRef:
+                name: engine-db
+          env:
+            # A subfolder: the volume's root may hold lost+found, which
+            # initdb refuses.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi

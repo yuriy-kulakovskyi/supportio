@@ -1,0 +1,84 @@
+# The outbox worker: learning from calls, events to the portal, and the
+# portal's messages from SQS. One replica; its metrics port stays unexposed.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: engine-worker
+spec:
+  replicas: 1
+  # The old worker stops before the new one starts: no second copy of the
+  # model in memory, and leases cover any work cut off in between.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: engine-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: engine-worker
+    spec:
+      # On SIGTERM it finishes the message in hand; an LLM call can take 30 s.
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: supportio-call-engine
+          command: ["python", "-m", "src.worker"]
+          envFrom:
+            - configMapRef:
+                name: engine-config
+            - secretRef:
+                name: engine-secrets
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: { name: engine-db, key: POSTGRES_USER }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: engine-db, key: POSTGRES_PASSWORD }
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef: { name: engine-db, key: POSTGRES_DB }
+            - name: DATABASE_URL
+              value: postgresql+asyncpg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@engine-postgres:5432/$(POSTGRES_DB)
+            - name: WORKER_HEARTBEAT_FILE
+              value: /tmp/worker-heartbeat
+          # The worker touches the heartbeat after every pass over the outbox,
+          # and not while its loop keeps failing (database down). A pass may
+          # take a while: a batch of 10 messages, each up to a 30 s LLM call,
+          # so "stuck" means no heartbeat for 10 minutes.
+          startupProbe:
+            exec:
+              command: &heartbeat-fresh
+                - python
+                - -c
+                - "import os, sys, time; sys.exit(time.time() - os.path.getmtime(os.environ['WORKER_HEARTBEAT_FILE']) > 600)"
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            exec:
+              command: *heartbeat-fresh
+            periodSeconds: 60
+            timeoutSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1536Mi
+            limits:
+              memory: 2560Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

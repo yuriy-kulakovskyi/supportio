@@ -1,0 +1,22 @@
+# The call engine: its own Postgres, the one-off migration, the API and the
+# outbox worker. Namespace, image tag, settings and secrets come from the
+# overlay; this base names what it expects:
+#   ConfigMap engine-config   non-secret settings (LOG_FORMAT, queue URLs, …)
+#   Secret    engine-secrets  GROQ_API_KEY, VAPI_ROUTING_SECRET, AWS keys
+#   Secret    engine-db       POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+# DATABASE_URL is built in each pod from engine-db, so the password lives in
+# one place. Keep it URL-safe (letters and digits): it goes into a URL as is.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: supportio
+      app.kubernetes.io/component: engine
+    includeSelectors: false
+
+resources:
+  - postgres.yaml
+  - migrate-job.yaml
+  - api.yaml
+  - worker.yaml
