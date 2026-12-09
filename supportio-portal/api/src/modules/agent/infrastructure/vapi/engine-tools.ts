@@ -1,7 +1,8 @@
 // The tools the call engine answers on its webhook, set on every assistant.
-// The engine owns them: copied from the `definition` of each tool in
-// supportio-call-engine/src/application/tools/. Any change there must be
-// copied here, and existing assistants re-synced.
+// The engine owns them: a copy of its contract,
+// supportio-call-engine/src/application/tools/contract/vapi-tools.json,
+// which engine-tools.spec.ts holds this to. After a change, re-sync existing
+// agents so their assistants get it.
 export const ENGINE_TOOLS = [
   {
     type: 'function',
