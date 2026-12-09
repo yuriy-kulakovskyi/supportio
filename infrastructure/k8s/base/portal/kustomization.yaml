@@ -1,0 +1,22 @@
+# The portal API: its own Postgres, Redis for the shared rate-limit counters,
+# the one-off migration and the API (2 replicas). Namespace, image tags,
+# settings and secrets come from the overlay; this base names what it expects:
+#   ConfigMap portal-config   non-secret settings (TRUST_PROXY_HOPS, queue URLs, …)
+#   Secret    portal-secrets  Alt Auth, Twilio, Vapi, AWS keys
+#   Secret    portal-db       POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+# DATABASE_URL is built in each pod from portal-db, so the password lives in
+# one place. Keep it URL-safe (letters and digits): it goes into a URL as is.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: supportio
+      app.kubernetes.io/component: portal
+    includeSelectors: false
+
+resources:
+  - postgres.yaml
+  - redis.yaml
+  - migrate-job.yaml
+  - api.yaml

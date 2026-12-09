@@ -7,6 +7,7 @@ import { BottleneckModule } from '@modules/bottleneck/bottleneck.module';
 import { BusinessModule } from '@modules/business/business.module';
 import { CallModule } from '@modules/call/call.module';
 import { CallerProfileModule } from '@modules/caller_profile/caller-profile.module';
+import { HealthModule } from '@modules/health/health.module';
 import { KnowledgeModule } from '@modules/knowledge/knowledge.module';
 import { MessagingModule } from '@modules/messaging/messaging.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
@@ -48,6 +49,7 @@ import { SuccessResponseInterceptor } from '@shared/interceptors/success-respons
     CallerProfileModule,
     BottleneckModule,
     CallModule,
+    HealthModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: IpThrottlerGuard },

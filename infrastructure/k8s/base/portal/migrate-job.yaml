@@ -1,0 +1,55 @@
+# Brings the portal's schema up to the latest migration, once per deploy.
+# Same rules as the engine's: the deploy script deletes it, applies it again
+# and waits for it before it rolls the API.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: portal-migrate
+spec:
+  # A fresh cluster starts Postgres and this Job together; the retries cover
+  # the seconds until the database accepts connections.
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: portal-migrate
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        # The node image's own node user.
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: supportio-portal-migrate
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: { name: portal-db, key: POSTGRES_USER }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: portal-db, key: POSTGRES_PASSWORD }
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef: { name: portal-db, key: POSTGRES_DB }
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@portal-postgres:5432/$(POSTGRES_DB)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
