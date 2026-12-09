@@ -44,10 +44,12 @@ export class ConsumeInboundMessagesUseCase {
 
   // One after the other: a transaction is a single connection. The signal
   // only cancels the wait for messages; a batch in hand is finished.
-  async execute(now: Date, signal?: AbortSignal): Promise<InboundResult[]> {
+  async execute(signal?: AbortSignal): Promise<InboundResult[]> {
     const results: InboundResult[] = [];
     for (const message of await this.inbox.receive(signal)) {
-      results.push(await this.consume(message, now));
+      // Taken per message, never before the receive: a long poll waits up
+      // to 20 s, and every time this message writes would be that early.
+      results.push(await this.consume(message, new Date()));
     }
     return results;
   }

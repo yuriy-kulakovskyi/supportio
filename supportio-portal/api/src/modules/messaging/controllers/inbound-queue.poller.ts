@@ -56,7 +56,7 @@ export class InboundQueuePoller
   private async run(): Promise<void> {
     let delay = 0;
     try {
-      const results = await this.consume.execute(new Date(), this.abort.signal);
+      const results = await this.consume.execute(this.abort.signal);
       results.forEach((result) => this.report(result));
     } catch (error) {
       // Cancelled by shutdown: nothing went wrong.

@@ -17,7 +17,7 @@ const result = (overrides: Partial<InboundResult>): InboundResult => ({
 });
 
 describe('InboundQueuePoller', () => {
-  let execute: jest.Mock<Promise<InboundResult[]>, [Date, AbortSignal]>;
+  let execute: jest.Mock<Promise<InboundResult[]>, [AbortSignal]>;
   let warned: jest.SpyInstance;
   let errored: jest.SpyInstance;
 
@@ -30,7 +30,7 @@ describe('InboundQueuePoller', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     execute = jest
-      .fn<Promise<InboundResult[]>, [Date, AbortSignal]>()
+      .fn<Promise<InboundResult[]>, [AbortSignal]>()
       .mockResolvedValue([]);
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     warned = jest
@@ -95,7 +95,7 @@ describe('InboundQueuePoller', () => {
 
   it('cancels the wait on shutdown and logs nothing for it', async () => {
     execute.mockImplementation(
-      (_now, signal) =>
+      (signal) =>
         new Promise((_, reject) =>
           signal.addEventListener('abort', () =>
             reject(Object.assign(new Error(), { name: 'AbortError' })),

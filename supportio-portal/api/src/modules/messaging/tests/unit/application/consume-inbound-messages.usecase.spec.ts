@@ -7,7 +7,8 @@ import { InMemoryProcessedMessageRepository } from '@modules/messaging/tests/fak
 import { TransactionRunner } from '@shared/transactions/transaction-runner';
 import { TransactionService } from '@shared/transactions/transaction.service';
 
-const NOW = new Date('2026-12-09T12:00:00Z');
+const POLL_STARTED = new Date('2026-12-09T12:00:00Z');
+const RECEIVED = new Date('2026-12-09T12:00:19Z');
 const EVENT_A = '5d1f0c3a-0000-4000-8000-00000000000a';
 const EVENT_B = '5d1f0c3a-0000-4000-8000-00000000000b';
 
@@ -69,7 +70,7 @@ describe('ConsumeInboundMessagesUseCase', () => {
   it('runs the handler and deletes the message', async () => {
     queue.messages = [message('a', envelope(EVENT_A))];
 
-    const [result] = await useCase.execute(NOW);
+    const [result] = await useCase.execute();
 
     expect(result).toEqual({
       messageId: 'm-a',
@@ -85,10 +86,10 @@ describe('ConsumeInboundMessagesUseCase', () => {
 
   it('deletes a duplicate without running the handler again', async () => {
     queue.messages = [message('a', envelope(EVENT_A))];
-    await useCase.execute(NOW);
+    await useCase.execute();
     queue.messages = [message('a2', envelope(EVENT_A))];
 
-    const [result] = await useCase.execute(NOW);
+    const [result] = await useCase.execute();
 
     expect(result.outcome).toBe('duplicate');
     expect(handled).toHaveLength(1);
@@ -102,7 +103,7 @@ describe('ConsumeInboundMessagesUseCase', () => {
   ])('leaves %s on the queue', async (_, body) => {
     queue.messages = [message('a', body)];
 
-    const [result] = await useCase.execute(NOW);
+    const [result] = await useCase.execute();
 
     expect(result).toMatchObject({ outcome: 'unreadable', eventId: null });
     expect(queue.deleted).toEqual([]);
@@ -112,7 +113,7 @@ describe('ConsumeInboundMessagesUseCase', () => {
   it('leaves a type no module handles on the queue', async () => {
     queue.messages = [message('a', envelope(EVENT_A, 'call.unknown'))];
 
-    const [result] = await useCase.execute(NOW);
+    const [result] = await useCase.execute();
 
     expect(result).toMatchObject({
       outcome: 'unknown_type',
@@ -128,7 +129,7 @@ describe('ConsumeInboundMessagesUseCase', () => {
     );
     queue.messages = [message('a', envelope(EVENT_A, 'call.failing'))];
 
-    const [result] = await useCase.execute(NOW);
+    const [result] = await useCase.execute();
 
     expect(result).toMatchObject({ outcome: 'failed', errorName: 'TypeError' });
     expect(queue.deleted).toEqual([]);
@@ -142,7 +143,7 @@ describe('ConsumeInboundMessagesUseCase', () => {
       message('b', envelope(EVENT_B)),
     ];
 
-    const results = await useCase.execute(NOW);
+    const results = await useCase.execute();
 
     expect(results.map((r) => r.outcome)).toEqual(['unreadable', 'handled']);
     expect(queue.deleted).toEqual(['r-b']);
@@ -152,9 +153,27 @@ describe('ConsumeInboundMessagesUseCase', () => {
     queue.failDelete = true;
     queue.messages = [message('a', envelope(EVENT_A))];
 
-    const [result] = await useCase.execute(NOW);
+    const [result] = await useCase.execute();
 
     expect(result).toMatchObject({ outcome: 'handled', errorName: 'Error' });
     expect(processed.eventIds.has(EVENT_A)).toBe(true);
+  });
+
+  it('stamps a message when it is handled, not when the poll began', async () => {
+    jest.useFakeTimers({ now: POLL_STARTED });
+    const batch = [message('a', envelope(EVENT_A))];
+    // The long poll returns once a message arrives, seconds later.
+    jest.spyOn(queue, 'receive').mockImplementation(() => {
+      jest.setSystemTime(RECEIVED);
+      return Promise.resolve(batch);
+    });
+
+    try {
+      await useCase.execute();
+    } finally {
+      jest.useRealTimers();
+    }
+
+    expect(processed.processedAt.get(EVENT_A)).toEqual(RECEIVED);
   });
 });
