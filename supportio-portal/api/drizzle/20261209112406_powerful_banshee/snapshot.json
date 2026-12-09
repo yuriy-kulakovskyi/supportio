@@ -1,0 +1,465 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "99390b7a-c1a4-48d8-9188-02add6e70ad2",
+  "prevIds": [
+    "a0b83ce8-afd7-4ff1-85df-cd491b1f80cc"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "call"
+      ],
+      "writes": [
+        "s|tbl|public.call",
+        "n|tbl|public.call",
+        "e|tbl|public.call",
+        "n|rel|public.call",
+        "n|type|public.call",
+        "n|rel|public.call_pkey",
+        "n|rel|public.call_vapiCallId_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "call",
+        "call_business_called_idx"
+      ],
+      "writes": [
+        "s|idx|public.call_business_called_idx",
+        "n|idx|public.call_business_called_idx",
+        "e|idx|public.call_business_called_idx",
+        "n|rel|public.call_business_called_idx"
+      ],
+      "reads": [
+        "n|tbl|public.call",
+        "n|sch|public",
+        "n|col|public.call.businessId",
+        "n|col|public.call.calledAt",
+        "n|col|public.call.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bottleneck"
+      ],
+      "writes": [
+        "s|fk|public.bottleneck.bottleneck_callId_call_id_fkey",
+        "n|fk|public.bottleneck.bottleneck_callId_call_id_fkey",
+        "e|fk|public.bottleneck.bottleneck_callId_call_id_fkey",
+        "n|con|public.bottleneck.bottleneck_callId_call_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bottleneck",
+        "n|sch|public",
+        "n|tbl|public.call",
+        "n|sch|public",
+        "n|col|public.bottleneck.callId",
+        "n|col|public.call.id",
+        "e|uniqueness|public.call.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "call"
+      ],
+      "writes": [
+        "s|fk|public.call.call_businessId_business_account_id_fkey",
+        "n|fk|public.call.call_businessId_business_account_id_fkey",
+        "e|fk|public.call.call_businessId_business_account_id_fkey",
+        "n|con|public.call.call_businessId_business_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.call",
+        "n|sch|public",
+        "n|tbl|public.business_account",
+        "n|sch|public",
+        "n|col|public.call.businessId",
+        "n|col|public.business_account.id",
+        "e|uniqueness|public.business_account.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "call"
+      ],
+      "writes": [
+        "s|fk|public.call.call_agentId_agent_id_fkey",
+        "n|fk|public.call.call_agentId_agent_id_fkey",
+        "e|fk|public.call.call_agentId_agent_id_fkey",
+        "n|con|public.call.call_agentId_agent_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.call",
+        "n|sch|public",
+        "n|tbl|public.agent",
+        "n|sch|public",
+        "n|col|public.call.agentId",
+        "n|col|public.agent.id",
+        "e|uniqueness|public.agent.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "call",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "businessId",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "agentId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "vapiCallId",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "callerNumber",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "callerName",
+        "type": "varchar(100)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "calledAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "startedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "endedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "summary",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "transcript",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "transcriptTruncated",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "createdAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "call_business_called_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "businessId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "calledAt",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bottleneck",
+        "name": "bottleneck_callId_call_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "callId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "call",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "call_businessId_business_account_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "businessId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "business_account",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "call_agentId_agent_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "agentId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "agent",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "call_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "call",
+        "name": "call_vapiCallId_key",
+        "nameExplicit": false,
+        "columns": [
+          "vapiCallId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

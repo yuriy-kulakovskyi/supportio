@@ -189,8 +189,10 @@ export const bottlenecks = pgTable(
     agentId: uuid()
       .notNull()
       .references(() => agents.id),
-    // The engine's call id; it references the call table once that exists.
-    callId: uuid().notNull(),
+    // The call it was learned on (the engine's call id).
+    callId: uuid()
+      .notNull()
+      .references(() => calls.id),
     problem: text().notNull(),
     resolution: text().notNull(),
     // When the call it was learned on ended.
@@ -212,3 +214,36 @@ export const processedMessages = pgTable('processed_message', {
   type: varchar({ length: 64 }).notNull(),
   processedAt: timestamp({ withTimezone: true }).notNull(),
 });
+
+export const calls = pgTable(
+  'call',
+  {
+    id: uuid().primaryKey(),
+    businessId: varchar({ length: 64 })
+      .notNull()
+      .references(() => businessAccounts.id),
+    agentId: uuid()
+      .notNull()
+      .references(() => agents.id),
+    vapiCallId: varchar({ length: 64 }).notNull().unique(),
+    callerNumber: varchar({ length: 16 }).notNull(),
+    callerName: varchar({ length: 100 }),
+    // ended_at, else started_at, else occurred_at: always set, so calls can be
+    // listed in order even when Vapi reported no times.
+    calledAt: timestamp({ withTimezone: true }).notNull(),
+    startedAt: timestamp({ withTimezone: true }),
+    endedAt: timestamp({ withTimezone: true }),
+    summary: text(),
+    transcript: text(),
+    transcriptTruncated: boolean().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    // The business's call history, newest first.
+    index('call_business_called_idx').on(
+      table.businessId,
+      table.calledAt.desc(),
+      table.id.desc(),
+    ),
+  ],
+);
