@@ -1,0 +1,60 @@
+# Production on the Mac (Docker Desktop's Kubernetes). Deploy with
+# scripts/deploy.sh <commit sha>, which pins the image tags and runs the
+# migrations before the apps roll; a plain `kubectl apply -k` would race them.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: supportio
+
+resources:
+  - namespace.yaml
+  - ../../base/engine
+  - ../../base/portal
+
+# `main` only as a fallback: deploy.sh replaces it with the commit SHA.
+images:
+  - name: supportio-call-engine
+    newName: ghcr.io/yuriy-kulakovskyi/supportio-call-engine
+    newTag: main
+  - name: supportio-portal-api
+    newName: ghcr.io/yuriy-kulakovskyi/supportio-portal-api
+    newTag: main
+  - name: supportio-portal-migrate
+    newName: ghcr.io/yuriy-kulakovskyi/supportio-portal-migrate
+    newTag: main
+
+# Non-secret settings, tracked. The repository is public, so anything that
+# names the AWS account (queue URLs, the bucket) lives in secrets/ instead.
+configMapGenerator:
+  - name: engine-config
+    envs: [engine.config.env]
+  - name: portal-config
+    envs: [portal.config.env]
+
+# From git-ignored files; secrets/README.md lists what each one holds. The
+# generated names carry a content hash, so changing a secret rolls the pods
+# that use it.
+secretGenerator:
+  - name: engine-secrets
+    envs: [secrets/engine.env]
+  - name: engine-db
+    envs: [secrets/engine-db.env]
+  - name: portal-secrets
+    envs: [secrets/portal.env]
+  - name: portal-db
+    envs: [secrets/portal-db.env]
+  - name: ghcr-pull
+    type: kubernetes.io/dockerconfigjson
+    files: [.dockerconfigjson=secrets/ghcr.dockerconfigjson]
+
+patches:
+  # Marks what must wait for the migrations: deploy.sh applies everything
+  # else first (databases, Redis, config, the migrate Jobs), waits for both
+  # Jobs, then applies these.
+  - target:
+      kind: Deployment
+      name: engine-api|engine-worker|portal-api
+    patch: |-
+      - op: add
+        path: /metadata/labels/supportio.rollout
+        value: after-migrate

@@ -18,7 +18,7 @@ def test_a_listed_message_shows_ids_and_codes_never_its_payload():
     message = OutboxMessage(
         kind=KIND_JOB,
         type=JOB_EXTRACT_BOTTLENECKS,
-        payload={"call_id": "c-1", "note": "+380509998877 said hi"},
+        payload={"call_id": "call-from-payload", "note": "+380509998877 said hi"},
         status=STATUS_FAILED,
         attempts=8,
         last_error="TimeoutError",
@@ -33,7 +33,7 @@ def test_a_listed_message_shows_ids_and_codes_never_its_payload():
     assert "error=TimeoutError" in line
     assert "age=3h" in line
     assert "380509998877" not in line
-    assert "c-1" not in line
+    assert "call-from-payload" not in line
 
 
 @pytest.mark.parametrize(

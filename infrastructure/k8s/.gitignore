@@ -1,0 +1,6 @@
+# Real secrets; the README says what goes there.
+overlays/*/secrets/*
+!overlays/*/secrets/README.md
+
+# deploy.sh's generated kustomization (pins the image tag).
+.deploy/
