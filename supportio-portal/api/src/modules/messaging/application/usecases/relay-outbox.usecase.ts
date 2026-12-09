@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { LocalMessageRegistry } from '@modules/messaging/application/services/local-message.registry';
+import { LocalMessageRegistry } from '@modules/messaging/application/registries/local-message.registry';
 import { OutboxService } from '@modules/messaging/application/services/outbox.service';
 import { QueueService } from '@modules/messaging/application/services/queue.service';
 import {

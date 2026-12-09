@@ -206,3 +206,9 @@ export const bottlenecks = pgTable(
       .where(sql`${table.deletedAt} IS NULL`),
   ],
 );
+
+export const processedMessages = pgTable('processed_message', {
+  eventId: uuid().primaryKey(),
+  type: varchar({ length: 64 }).notNull(),
+  processedAt: timestamp({ withTimezone: true }).notNull(),
+});

@@ -6,7 +6,7 @@ import { AgentSecretSwitchHandler } from '@modules/agent/controllers/agent-secre
 import { AgentEntity } from '@modules/agent/domain/entities/agent.entity';
 import { FakeAssistantRepository } from '@modules/agent/tests/fakes/fake-assistant.repository';
 import { InMemoryAgentRepository } from '@modules/agent/tests/fakes/in-memory-agent.repository';
-import { LocalMessageRegistry } from '@modules/messaging/application/services/local-message.registry';
+import { LocalMessageRegistry } from '@modules/messaging/application/registries/local-message.registry';
 import { OutboxService } from '@modules/messaging/application/services/outbox.service';
 import { QueueService } from '@modules/messaging/application/services/queue.service';
 import { RelayOutboxUseCase } from '@modules/messaging/application/usecases/relay-outbox.usecase';

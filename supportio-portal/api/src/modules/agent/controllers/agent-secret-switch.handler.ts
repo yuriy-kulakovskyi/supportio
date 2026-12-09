@@ -5,7 +5,7 @@ import {
   AgentSecretSwitch,
 } from '@modules/agent/application/handlers/messages/agent-secret-switch.message';
 import { SwitchAgentSecretUseCase } from '@modules/agent/application/usecases/switch-agent-secret.usecase';
-import { LocalMessageRegistry } from '@modules/messaging/application/services/local-message.registry';
+import { LocalMessageRegistry } from '@modules/messaging/application/registries/local-message.registry';
 
 // The entry point for the outbox's agent.secret-switch messages, as a
 // controller is for a request: it registers with the relay at start-up and
