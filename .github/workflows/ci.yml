@@ -118,7 +118,9 @@ jobs:
   # commit SHA (what a deploy pins) and `main` (the latest). PRs push nothing.
   docker-build:
     needs: [lint, unit, integration]
-    runs-on: ubuntu-latest
+    # Production runs on Apple Silicon (Docker Desktop's Kubernetes), so the
+    # images are linux/arm64, built natively on GitHub's ARM runner.
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       packages: write
@@ -137,6 +139,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/arm64
           file: infrastructure/docker/call-engine.Dockerfile
           push: ${{ env.PUSH == 'true' }}
           tags: |
@@ -149,7 +152,9 @@ jobs:
   # runs the one-off migration Job. They share their build stages and cache.
   portal-docker-build:
     needs: [portal-checks]
-    runs-on: ubuntu-latest
+    # Production runs on Apple Silicon (Docker Desktop's Kubernetes), so the
+    # images are linux/arm64, built natively on GitHub's ARM runner.
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       packages: write
@@ -168,6 +173,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/arm64
           file: infrastructure/docker/portal.Dockerfile
           target: runtime
           push: ${{ env.PUSH == 'true' }}
@@ -179,6 +185,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/arm64
           file: infrastructure/docker/portal.Dockerfile
           target: migrate
           push: ${{ env.PUSH == 'true' }}
