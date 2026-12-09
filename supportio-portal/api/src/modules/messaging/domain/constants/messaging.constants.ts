@@ -19,5 +19,12 @@ export const RETRY_BASE_DELAY_MS = 5_000;
 export const RETRY_MAX_DELAY_MS = 15 * 60_000;
 export const MAX_SEND_ATTEMPTS = 10;
 
+// Inbound queue: one receive waits up to 20 s (SQS's maximum long poll) for
+// up to 10 messages (its maximum batch). After a failed receive, wait before
+// the next so an outage doesn't spin.
+export const INBOUND_WAIT_SECONDS = 20;
+export const INBOUND_BATCH_SIZE = 10;
+export const INBOUND_RETRY_MS = 5_000;
+
 // Enough to see what went wrong; error messages never carry the payload.
 export const LAST_ERROR_MAX_LENGTH = 500;

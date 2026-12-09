@@ -10,7 +10,8 @@ export interface ReceivedMessage {
 // that isn't deleted is delivered again later, and dead-lettered after a few
 // tries.
 export abstract class InboundQueueRepository {
-  // Waits for messages and returns a batch; empty when none came.
-  abstract receive(): Promise<ReceivedMessage[]>;
+  // Waits for messages and returns a batch; empty when none came. The
+  // signal cancels the wait (it rejects), so shutdown needn't sit it out.
+  abstract receive(signal?: AbortSignal): Promise<ReceivedMessage[]>;
   abstract delete(receiptHandle: string): Promise<void>;
 }

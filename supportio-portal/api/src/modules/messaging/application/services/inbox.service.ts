@@ -15,8 +15,8 @@ export class InboxService {
     private readonly processed: ProcessedMessageRepository,
   ) {}
 
-  receive(): Promise<ReceivedMessage[]> {
-    return this.queue.receive();
+  receive(signal?: AbortSignal): Promise<ReceivedMessage[]> {
+    return this.queue.receive(signal);
   }
 
   delete(receiptHandle: string): Promise<void> {

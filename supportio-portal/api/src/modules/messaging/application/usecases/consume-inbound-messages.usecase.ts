@@ -42,10 +42,11 @@ export class ConsumeInboundMessagesUseCase {
     private readonly transactions: TransactionService,
   ) {}
 
-  // One after the other: a transaction is a single connection.
-  async execute(now: Date): Promise<InboundResult[]> {
+  // One after the other: a transaction is a single connection. The signal
+  // only cancels the wait for messages; a batch in hand is finished.
+  async execute(now: Date, signal?: AbortSignal): Promise<InboundResult[]> {
     const results: InboundResult[] = [];
-    for (const message of await this.inbox.receive()) {
+    for (const message of await this.inbox.receive(signal)) {
       results.push(await this.consume(message, now));
     }
     return results;
