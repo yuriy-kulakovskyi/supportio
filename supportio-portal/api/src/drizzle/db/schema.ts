@@ -61,6 +61,34 @@ export const apiKeys = pgTable(
   (table) => [index('api_key_business_idx').on(table.businessId)],
 );
 
+// What a business embeds on its site. It points at the number instead of
+// copying it, so the widget never shows a released number.
+export const sharedComponents = pgTable(
+  'shared_component',
+  {
+    id: uuid().primaryKey(),
+    businessId: varchar({ length: 64 })
+      .notNull()
+      .references(() => businessAccounts.id),
+    // The id in the embed snippet; the widget resolves the number by it.
+    publicId: varchar({ length: 32 }).notNull().unique(),
+    phoneNumberId: uuid()
+      .notNull()
+      .references(() => phoneNumbers.id),
+    label: varchar({ length: 40 }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+    // Revoked components stay, so their public id is never reused.
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    // Every business read is its live components.
+    index('shared_component_business_idx')
+      .on(table.businessId)
+      .where(sql`${table.revokedAt} IS NULL`),
+  ],
+);
+
 export const agents = pgTable(
   'agent',
   {

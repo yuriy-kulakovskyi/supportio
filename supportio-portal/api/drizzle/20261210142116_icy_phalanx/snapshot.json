@@ -1,0 +1,326 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1184ba57-0308-4ddb-8169-d516cc30ee68",
+  "prevIds": [
+    "ed04acd1-ce39-4b46-86ac-73bf85f8c75f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "shared_component"
+      ],
+      "writes": [
+        "s|tbl|public.shared_component",
+        "n|tbl|public.shared_component",
+        "e|tbl|public.shared_component",
+        "n|rel|public.shared_component",
+        "n|type|public.shared_component",
+        "n|rel|public.shared_component_pkey",
+        "n|rel|public.shared_component_publicId_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shared_component",
+        "shared_component_business_idx"
+      ],
+      "writes": [
+        "s|idx|public.shared_component_business_idx",
+        "n|idx|public.shared_component_business_idx",
+        "e|idx|public.shared_component_business_idx",
+        "n|rel|public.shared_component_business_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shared_component",
+        "n|sch|public",
+        "n|col|public.shared_component.businessId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shared_component"
+      ],
+      "writes": [
+        "s|fk|public.shared_component.shared_component_businessId_business_account_id_fkey",
+        "n|fk|public.shared_component.shared_component_businessId_business_account_id_fkey",
+        "e|fk|public.shared_component.shared_component_businessId_business_account_id_fkey",
+        "n|con|public.shared_component.shared_component_businessId_business_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shared_component",
+        "n|sch|public",
+        "n|tbl|public.business_account",
+        "n|sch|public",
+        "n|col|public.shared_component.businessId",
+        "n|col|public.business_account.id",
+        "e|uniqueness|public.business_account.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shared_component"
+      ],
+      "writes": [
+        "s|fk|public.shared_component.shared_component_phoneNumberId_phone_number_id_fkey",
+        "n|fk|public.shared_component.shared_component_phoneNumberId_phone_number_id_fkey",
+        "e|fk|public.shared_component.shared_component_phoneNumberId_phone_number_id_fkey",
+        "n|con|public.shared_component.shared_component_phoneNumberId_phone_number_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shared_component",
+        "n|sch|public",
+        "n|tbl|public.phone_number",
+        "n|sch|public",
+        "n|col|public.shared_component.phoneNumberId",
+        "n|col|public.phone_number.id",
+        "e|uniqueness|public.phone_number.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "shared_component",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "businessId",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "publicId",
+        "type": "varchar(32)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "phoneNumberId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "label",
+        "type": "varchar(40)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "createdAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "updatedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "revokedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "shared_component_business_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "businessId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"revokedAt\" IS NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "shared_component_businessId_business_account_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "businessId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "business_account",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "shared_component_phoneNumberId_phone_number_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "phoneNumberId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "phone_number",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "shared_component_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shared_component",
+        "name": "shared_component_publicId_key",
+        "nameExplicit": false,
+        "columns": [
+          "publicId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

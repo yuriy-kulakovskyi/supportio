@@ -12,6 +12,7 @@ import { HealthModule } from '@modules/health/health.module';
 import { KnowledgeModule } from '@modules/knowledge/knowledge.module';
 import { MessagingModule } from '@modules/messaging/messaging.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
+import { SharedComponentModule } from '@modules/shared_component/shared-component.module';
 import { createThrottlerStorage } from '@infrastructure/throttler/throttler-storage';
 import { TransactionsModule } from '@infrastructure/transactions/transactions.module';
 import {
@@ -46,6 +47,7 @@ import { SuccessResponseInterceptor } from '@shared/interceptors/success-respons
     PhoneNumberModule,
     AgentModule,
     ApiKeyModule,
+    SharedComponentModule,
     KnowledgeModule,
     MessagingModule,
     CallerProfileModule,

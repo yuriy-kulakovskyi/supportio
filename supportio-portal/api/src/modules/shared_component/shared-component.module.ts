@@ -1,0 +1,34 @@
+import { HttpModule } from '@nestjs/axios';
+import { Module } from '@nestjs/common';
+
+import { db } from '@drizzle/index';
+import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
+import { SharedComponentService } from '@modules/shared_component/application/services/shared-component.service';
+import { CreateSharedComponentUseCase } from '@modules/shared_component/application/usecases/create-shared-component.usecase';
+import { GetSharedComponentUseCase } from '@modules/shared_component/application/usecases/get-shared-component.usecase';
+import { ListSharedComponentsUseCase } from '@modules/shared_component/application/usecases/list-shared-components.usecase';
+import { RevokeSharedComponentUseCase } from '@modules/shared_component/application/usecases/revoke-shared-component.usecase';
+import { UpdateSharedComponentUseCase } from '@modules/shared_component/application/usecases/update-shared-component.usecase';
+import { SharedComponentController } from '@modules/shared_component/controllers/shared-component.controller';
+import { DrizzleSharedComponentRepository } from '@modules/shared_component/infrastructure/db/repositories/drizzle-shared-component.repository';
+import { SharedComponentRepository } from '@modules/shared_component/infrastructure/repositories/shared-component.repository';
+
+@Module({
+  // HttpModule backs the AuthGuard; PhoneNumberModule lets a component check
+  // that its number is the business's and still rented.
+  imports: [HttpModule, PhoneNumberModule],
+  controllers: [SharedComponentController],
+  providers: [
+    {
+      provide: SharedComponentRepository,
+      useFactory: () => new DrizzleSharedComponentRepository(db),
+    },
+    SharedComponentService,
+    CreateSharedComponentUseCase,
+    ListSharedComponentsUseCase,
+    GetSharedComponentUseCase,
+    UpdateSharedComponentUseCase,
+    RevokeSharedComponentUseCase,
+  ],
+})
+export class SharedComponentModule {}
