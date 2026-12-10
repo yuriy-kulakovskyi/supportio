@@ -32,3 +32,7 @@ htmlcov/
 
 # Claude Code agent worktrees
 /.claude/
+
+# Node and Turborepo
+node_modules/
+.turbo/

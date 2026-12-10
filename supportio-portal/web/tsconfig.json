@@ -1,0 +1,4 @@
+{
+  "extends": "../../infrastructure/tools/portal-web/tsconfig.json",
+  "include": ["src"]
+}

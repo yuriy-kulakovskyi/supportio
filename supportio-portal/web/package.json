@@ -1,0 +1,64 @@
+{
+  "name": "web",
+  "version": "0.0.1",
+  "private": true,
+  "license": "UNLICENSED",
+  "prettier": "../../infrastructure/tools/portal-api/.prettierrc.json",
+  "scripts": {
+    "build": "webpack --config ../../infrastructure/tools/portal-web/webpack.config.js --mode production",
+    "dev": "webpack serve --config ../../infrastructure/tools/portal-web/webpack.config.js --mode development",
+    "lint": "eslint --config ../../infrastructure/tools/portal-web/eslint.config.mjs \"src/**/*.{ts,tsx}\" --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "jest"
+  },
+  "jest": {
+    "rootDir": "src",
+    "testEnvironment": "jsdom",
+    "testRegex": ".*\\.test\\.tsx?$",
+    "transform": {
+      "^.+\\.tsx?$": [
+        "ts-jest",
+        {
+          "tsconfig": "<rootDir>/../tsconfig.json"
+        }
+      ]
+    },
+    "moduleNameMapper": {
+      "^@app/(.*)$": "<rootDir>/app/$1",
+      "^@pages/(.*)$": "<rootDir>/pages/$1",
+      "^@widgets/(.*)$": "<rootDir>/widgets/$1",
+      "^@features/(.*)$": "<rootDir>/features/$1",
+      "^@entities/(.*)$": "<rootDir>/entities/$1",
+      "^@shared/(.*)$": "<rootDir>/shared/$1"
+    }
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@module-federation/enhanced": "2.9.7",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/jest": "^30.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "html-webpack-plugin": "^5.6.8",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
+    "prettier": "^3.10.2",
+    "ts-jest": "^29.4.15",
+    "ts-loader": "^9.6.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "webpack": "5.113.0",
+    "webpack-cli": "7.3.3",
+    "webpack-dev-server": "6.2.1"
+  }
+}

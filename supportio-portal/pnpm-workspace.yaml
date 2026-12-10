@@ -1,0 +1,7 @@
+packages:
+  - api
+  - web
+
+# Each package keeps its own lockfile: the API's Docker image and CI install
+# from api/pnpm-lock.yaml alone, without the rest of the workspace.
+sharedWorkspaceLockfile: false

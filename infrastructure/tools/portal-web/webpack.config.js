@@ -1,0 +1,84 @@
+// @ts-check
+const { createRequire } = require('node:module');
+const { resolve } = require('node:path');
+
+// This config lives outside the project it builds, so plain requires would
+// look for the plugins next to this file; they are installed in the project.
+const projectRoot = resolve(__dirname, '../../../supportio-portal/web');
+const projectRequire = createRequire(resolve(projectRoot, 'package.json'));
+const HtmlWebpackPlugin = projectRequire('html-webpack-plugin');
+const {
+  ModuleFederationPlugin,
+} = projectRequire('@module-federation/enhanced/webpack');
+
+const LAYERS = ['app', 'pages', 'widgets', 'features', 'entities', 'shared'];
+
+/** @type {(env: unknown, argv: { mode?: string }) => import('webpack').Configuration} */
+module.exports = (_env, argv) => ({
+  context: projectRoot,
+  entry: { portal: './src/index.ts' },
+  output: {
+    path: resolve(projectRoot, 'dist'),
+    filename: '[name].[contenthash].js',
+    // The federation runtime loads chunks from here, wherever it is hosted.
+    publicPath: 'auto',
+    clean: true,
+  },
+  resolve: {
+    extensions: ['.tsx', '.ts', '.js'],
+    alias: Object.fromEntries(
+      LAYERS.map((layer) => [`@${layer}`, resolve(projectRoot, 'src', layer)]),
+    ),
+  },
+  resolveLoader: { modules: [resolve(projectRoot, 'node_modules')] },
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        loader: 'ts-loader',
+        exclude: /node_modules/,
+        // Types are checked by `typecheck`; the build only strips them.
+        options: {
+          transpileOnly: true,
+          configFile: resolve(projectRoot, 'tsconfig.json'),
+        },
+      },
+    ],
+  },
+  plugins: [
+    // Portal pages share modules through federation. The public widget is a
+    // separate build (it must load on third-party sites without this runtime).
+    new ModuleFederationPlugin({
+      name: 'portal',
+      filename: 'remoteEntry.js',
+      exposes: {},
+      shared: {
+        react: { singleton: true, requiredVersion: '^19.0.0' },
+        'react-dom': { singleton: true, requiredVersion: '^19.0.0' },
+      },
+      dts: false,
+    }),
+    // The page is only a mount point, so it is generated here.
+    new HtmlWebpackPlugin({
+      title: 'Supportio Portal',
+      meta: { viewport: 'width=device-width, initial-scale=1' },
+      templateContent: ({ htmlWebpackPlugin }) =>
+        `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>${htmlWebpackPlugin.options.title}</title></head><body><div id="root"></div></body></html>`,
+    }),
+  ],
+  devtool: argv.mode === 'production' ? 'source-map' : 'eval-source-map',
+  devServer: {
+    // Alt Auth's dev redirect URL for the project.
+    port: 3001,
+    historyApiFallback: true,
+    // Same origin as the page, so the session cookie is first-party and the
+    // API needs no CORS for the portal.
+    proxy: [
+      {
+        context: ['/api'],
+        target: 'http://localhost:3000',
+        pathRewrite: { '^/api': '' },
+      },
+    ],
+  },
+});
