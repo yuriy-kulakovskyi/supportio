@@ -10,6 +10,7 @@ import {
   ConflictError,
   DomainError,
   NotFoundError,
+  UnauthenticatedError,
 } from '@shared/errors/domain.error';
 import { UpstreamUnavailableError } from '@shared/errors/upstream.error';
 import { isClientHttpError } from '@shared/helpers/client-http-error.helper';
@@ -26,15 +27,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? exception.getStatus()
         : isClientHttpError(exception)
           ? exception.status
-          : exception instanceof NotFoundError
-            ? HttpStatus.NOT_FOUND
-            : exception instanceof ConflictError
-              ? HttpStatus.CONFLICT
-              : exception instanceof DomainError
-                ? HttpStatus.BAD_REQUEST
-                : exception instanceof UpstreamUnavailableError
-                  ? HttpStatus.BAD_GATEWAY
-                  : HttpStatus.INTERNAL_SERVER_ERROR;
+          : exception instanceof UnauthenticatedError
+            ? HttpStatus.UNAUTHORIZED
+            : exception instanceof NotFoundError
+              ? HttpStatus.NOT_FOUND
+              : exception instanceof ConflictError
+                ? HttpStatus.CONFLICT
+                : exception instanceof DomainError
+                  ? HttpStatus.BAD_REQUEST
+                  : exception instanceof UpstreamUnavailableError
+                    ? HttpStatus.BAD_GATEWAY
+                    : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const message =
       exception instanceof HttpException
