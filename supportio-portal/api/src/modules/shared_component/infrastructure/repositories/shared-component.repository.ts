@@ -8,6 +8,12 @@ export abstract class SharedComponentRepository {
     businessId: string,
   ): Promise<SharedComponentEntity | null>;
 
+  // Revoked ones too, so the public resolver can answer "unavailable" for
+  // them; the caller checks isRevoked.
+  abstract findByPublicId(
+    publicId: string,
+  ): Promise<SharedComponentEntity | null>;
+
   // The business's live components, newest first.
   abstract findByBusiness(businessId: string): Promise<SharedComponentEntity[]>;
 

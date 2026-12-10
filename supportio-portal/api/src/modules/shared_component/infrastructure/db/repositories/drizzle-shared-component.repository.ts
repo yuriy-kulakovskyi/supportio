@@ -39,6 +39,17 @@ export class DrizzleSharedComponentRepository extends SharedComponentRepository 
     return row ? toEntity(row) : null;
   }
 
+  async findByPublicId(
+    publicId: string,
+  ): Promise<SharedComponentEntity | null> {
+    const [row] = await currentDb(this.db)
+      .select()
+      .from(sharedComponents)
+      .where(eq(sharedComponents.publicId, publicId))
+      .limit(1);
+    return row ? toEntity(row) : null;
+  }
+
   async findByBusiness(businessId: string): Promise<SharedComponentEntity[]> {
     const rows = await currentDb(this.db)
       .select()

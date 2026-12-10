@@ -14,6 +14,10 @@ export class SharedComponentService {
     return this.components.findById(id, businessId);
   }
 
+  findByPublicId(publicId: string): Promise<SharedComponentEntity | null> {
+    return this.components.findByPublicId(publicId);
+  }
+
   findByBusiness(businessId: string): Promise<SharedComponentEntity[]> {
     return this.components.findByBusiness(businessId);
   }

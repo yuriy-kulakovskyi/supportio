@@ -13,6 +13,13 @@ export class InMemorySharedComponentRepository extends SharedComponentRepository
     return Promise.resolve(live ? row : null);
   }
 
+  findByPublicId(publicId: string): Promise<SharedComponentEntity | null> {
+    const row = [...this.rows.values()].find(
+      (component) => component.publicId === publicId,
+    );
+    return Promise.resolve(row ?? null);
+  }
+
   findByBusiness(businessId: string): Promise<SharedComponentEntity[]> {
     const live = [...this.rows.values()]
       .filter((row) => row.businessId === businessId && !row.isRevoked)
