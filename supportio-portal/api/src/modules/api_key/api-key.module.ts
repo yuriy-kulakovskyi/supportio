@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { db } from '@drizzle/index';
 import { ApiKeyController } from '@modules/api_key/controllers/api-key.controller';
 import { ApiKeyService } from '@modules/api_key/application/services/api-key.service';
+import { AuthenticateApiKeyUseCase } from '@modules/api_key/application/usecases/authenticate-api-key.usecase';
 import { CreateApiKeyUseCase } from '@modules/api_key/application/usecases/create-api-key.usecase';
 import { ListApiKeysUseCase } from '@modules/api_key/application/usecases/list-api-keys.usecase';
 import { RevokeApiKeyUseCase } from '@modules/api_key/application/usecases/revoke-api-key.usecase';
@@ -27,10 +28,13 @@ import { ApiKeyRepository } from '@modules/api_key/infrastructure/repositories/a
       useFactory: () => new NodeApiKeySecretRepository(),
     },
     ApiKeyService,
+    AuthenticateApiKeyUseCase,
     CreateApiKeyUseCase,
     ListApiKeysUseCase,
     RevokeApiKeyUseCase,
     RotateApiKeyUseCase,
   ],
+  // Routes in other modules that accept API keys check them through it.
+  exports: [AuthenticateApiKeyUseCase],
 })
 export class ApiKeyModule {}

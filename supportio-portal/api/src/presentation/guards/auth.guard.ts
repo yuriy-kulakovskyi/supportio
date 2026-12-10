@@ -17,7 +17,10 @@ import { firstValueFrom } from 'rxjs';
 
 import { IUserResponse } from '@shared/interfaces/user/user.interface';
 
-type AuthenticatedRequest = Request & { user?: IUserResponse['user'] };
+type AuthenticatedRequest = Request & {
+  user?: IUserResponse['user'];
+  businessId?: string;
+};
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -61,6 +64,8 @@ export class AuthGuard implements CanActivate {
         throw new UnauthorizedException('User not found');
 
       request.user = data.user;
+      // A business is an Alt Auth user, so its id is the user_id.
+      request.businessId = data.user.user_id;
       return true;
     } catch (error) {
       if (error instanceof HttpException) throw error;

@@ -2,6 +2,7 @@ import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 
 import { db } from '@drizzle/index';
+import { ApiKeyModule } from '@modules/api_key/api-key.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
 import { SharedComponentService } from '@modules/shared_component/application/services/shared-component.service';
 import { CreateSharedComponentUseCase } from '@modules/shared_component/application/usecases/create-shared-component.usecase';
@@ -14,9 +15,10 @@ import { DrizzleSharedComponentRepository } from '@modules/shared_component/infr
 import { SharedComponentRepository } from '@modules/shared_component/infrastructure/repositories/shared-component.repository';
 
 @Module({
-  // HttpModule backs the AuthGuard; PhoneNumberModule lets a component check
-  // that its number is the business's and still rented.
-  imports: [HttpModule, PhoneNumberModule],
+  // HttpModule and ApiKeyModule back the BusinessAuthGuard (session or API
+  // key); PhoneNumberModule lets a component check that its number is the
+  // business's and still rented.
+  imports: [HttpModule, ApiKeyModule, PhoneNumberModule],
   controllers: [SharedComponentController],
   providers: [
     {

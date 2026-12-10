@@ -44,6 +44,14 @@ export class ApiKeyService {
     return { apiKey, secret };
   }
 
+  findBySecret(secret: string): Promise<ApiKeyEntity | null> {
+    return this.apiKeys.findBySecretHash(this.secrets.hash(secret));
+  }
+
+  save(apiKey: ApiKeyEntity): Promise<void> {
+    return this.apiKeys.save(apiKey);
+  }
+
   findByBusiness(businessId: string): Promise<ApiKeyEntity[]> {
     return this.apiKeys.findByBusiness(businessId);
   }

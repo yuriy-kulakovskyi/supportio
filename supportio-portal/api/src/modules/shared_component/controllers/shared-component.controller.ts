@@ -26,14 +26,16 @@ import { GetSharedComponentUseCase } from '@modules/shared_component/application
 import { ListSharedComponentsUseCase } from '@modules/shared_component/application/usecases/list-shared-components.usecase';
 import { RevokeSharedComponentUseCase } from '@modules/shared_component/application/usecases/revoke-shared-component.usecase';
 import { UpdateSharedComponentUseCase } from '@modules/shared_component/application/usecases/update-shared-component.usecase';
+import { AllowApiKey } from '@presentation/decorators/allow-api-key.decorator';
 import { BusinessId } from '@presentation/decorators/business-id.decorator';
-import { AuthGuard } from '@presentation/guards/auth.guard';
+import { BusinessAuthGuard } from '@presentation/guards/business-auth.guard';
 import { BusinessThrottlerGuard } from '@presentation/guards/business-throttler.guard';
 import { ZodValidationPipe } from '@shared/pipes/zod-validation.pipe';
 
 @Controller('components')
-// AuthGuard first: the throttler counts per business, which AuthGuard resolves.
-@UseGuards(AuthGuard, BusinessThrottlerGuard)
+// A business's server may manage components with an API key too. The auth
+// guard comes first: the throttler counts per business, which it resolves.
+@UseGuards(BusinessAuthGuard, BusinessThrottlerGuard)
 export class SharedComponentController {
   constructor(
     private readonly createSharedComponent: CreateSharedComponentUseCase,
@@ -44,6 +46,7 @@ export class SharedComponentController {
   ) {}
 
   @Post()
+  @AllowApiKey('component:manage')
   async create(
     @Body(new ZodValidationPipe(createSharedComponentSchema))
     body: CreateSharedComponentDto,
@@ -57,12 +60,14 @@ export class SharedComponentController {
   }
 
   @Get()
+  @AllowApiKey('component:read')
   async list(@BusinessId() businessId: string): Promise<SharedComponentDto[]> {
     const components = await this.listSharedComponents.execute(businessId);
     return components.map(toSharedComponentDto);
   }
 
   @Get(':id')
+  @AllowApiKey('component:read')
   async get(
     @BusinessId() businessId: string,
     @Param('id') componentId: string,
@@ -75,6 +80,7 @@ export class SharedComponentController {
   }
 
   @Patch(':id')
+  @AllowApiKey('component:manage')
   async update(
     @Body(new ZodValidationPipe(updateSharedComponentSchema))
     body: UpdateSharedComponentDto,
@@ -91,6 +97,7 @@ export class SharedComponentController {
 
   // The component as it was revoked, so the client can still show what went.
   @Delete(':id')
+  @AllowApiKey('component:manage')
   async revoke(
     @BusinessId() businessId: string,
     @Param('id') componentId: string,

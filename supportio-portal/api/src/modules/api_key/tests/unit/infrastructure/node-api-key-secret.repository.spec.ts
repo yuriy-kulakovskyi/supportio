@@ -20,4 +20,12 @@ describe('NodeApiKeySecretRepository', () => {
 
     expect(secrets.create().secret).not.toBe(secrets.create().secret);
   });
+
+  it('hashes a presented secret to the stored hash', () => {
+    const secrets = new NodeApiKeySecretRepository();
+    const generated = secrets.create();
+
+    expect(secrets.hash(generated.secret)).toBe(generated.secretHash);
+    expect(secrets.hash(`${generated.secret}x`)).not.toBe(generated.secretHash);
+  });
 });

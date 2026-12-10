@@ -1,4 +1,3 @@
-import { ApiKeyEntity } from '@modules/api_key/domain/entities/api-key.entity';
 import {
   ApiKeyNotFoundError,
   ApiKeyRevokedError,
@@ -8,34 +7,7 @@ import {
   ApiKeySecret,
   ApiKeySecretRepository,
 } from '@modules/api_key/infrastructure/repositories/api-key-secret.repository';
-import { ApiKeyRepository } from '@modules/api_key/infrastructure/repositories/api-key.repository';
-
-class InMemoryApiKeyRepository extends ApiKeyRepository {
-  readonly rows = new Map<string, ApiKeyEntity>();
-
-  findById(id: string, businessId: string): Promise<ApiKeyEntity | null> {
-    const key = this.rows.get(id);
-    return Promise.resolve(key?.businessId === businessId ? key : null);
-  }
-
-  findBySecretHash(secretHash: string): Promise<ApiKeyEntity | null> {
-    return Promise.resolve(
-      [...this.rows.values()].find((key) => key.secretHash === secretHash) ??
-        null,
-    );
-  }
-
-  findByBusiness(businessId: string): Promise<ApiKeyEntity[]> {
-    return Promise.resolve(
-      [...this.rows.values()].filter((key) => key.businessId === businessId),
-    );
-  }
-
-  save(apiKey: ApiKeyEntity): Promise<void> {
-    this.rows.set(apiKey.id, apiKey);
-    return Promise.resolve();
-  }
-}
+import { InMemoryApiKeyRepository } from '@modules/api_key/tests/fakes/in-memory-api-key.repository';
 
 class FakeApiKeySecretRepository extends ApiKeySecretRepository {
   private issued = 0;
@@ -44,8 +16,12 @@ class FakeApiKeySecretRepository extends ApiKeySecretRepository {
     this.issued += 1;
     return {
       secret: `sk_one-time-secret-${this.issued}`,
-      secretHash: `secret-hash-${this.issued}`,
+      secretHash: this.hash(`sk_one-time-secret-${this.issued}`),
     };
+  }
+
+  hash(secret: string): string {
+    return secret.replace('sk_one-time-secret', 'secret-hash');
   }
 }
 
@@ -72,6 +48,17 @@ describe('ApiKeyService', () => {
     expect(apiKey.secretHash).toBe('secret-hash-1');
     expect(apiKey.createdAt).toEqual(CREATED_AT);
     expect(await service.findByBusiness('business-id')).toEqual([apiKey]);
+  });
+
+  it('finds a key by its presented secret', async () => {
+    const { apiKey, secret } = await service.create(
+      'business-id',
+      ['component:read'],
+      CREATED_AT,
+    );
+
+    expect(await service.findBySecret(secret)).toBe(apiKey);
+    expect(await service.findBySecret('sk_unknown')).toBeNull();
   });
 
   it('revokes only a key owned by the business', async () => {
