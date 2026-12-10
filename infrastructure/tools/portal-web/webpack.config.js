@@ -2,14 +2,20 @@
 const { createRequire } = require('node:module');
 const { resolve } = require('node:path');
 
+const { loadEnv } = require('./load-env');
+
 // This config lives outside the project it builds, so plain requires would
 // look for the plugins next to this file; they are installed in the project.
 const projectRoot = resolve(__dirname, '../../../supportio-portal/web');
 const projectRequire = createRequire(resolve(projectRoot, 'package.json'));
+const webpack = projectRequire('webpack');
 const HtmlWebpackPlugin = projectRequire('html-webpack-plugin');
 const {
   ModuleFederationPlugin,
 } = projectRequire('@module-federation/enhanced/webpack');
+
+// Before the config reads process.env (DefinePlugin below).
+loadEnv(projectRoot);
 
 const LAYERS = ['app', 'pages', 'widgets', 'features', 'entities', 'shared'];
 
@@ -46,6 +52,14 @@ module.exports = (_env, argv) => ({
     ],
   },
   plugins: [
+    new webpack.DefinePlugin({
+      __ALT_AUTH_SOFTWARE_ALIAS__: JSON.stringify(
+        process.env.ALT_AUTH_SOFTWARE_ALIAS ?? '',
+      ),
+      __ALT_AUTH_DEV_MODE__: JSON.stringify(
+        process.env.ALT_AUTH_DEV_MODE === 'true',
+      ),
+    }),
     // Portal pages share modules through federation. The public widget is a
     // separate build (it must load on third-party sites without this runtime).
     new ModuleFederationPlugin({

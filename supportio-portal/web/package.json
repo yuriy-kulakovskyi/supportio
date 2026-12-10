@@ -31,6 +31,10 @@
       "^@features/(.*)$": "<rootDir>/features/$1",
       "^@entities/(.*)$": "<rootDir>/entities/$1",
       "^@shared/(.*)$": "<rootDir>/shared/$1"
+    },
+    "globals": {
+      "__ALT_AUTH_SOFTWARE_ALIAS__": "",
+      "__ALT_AUTH_DEV_MODE__": false
     }
   },
   "dependencies": {
@@ -43,8 +47,10 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "dotenv": "^18.0.10",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
