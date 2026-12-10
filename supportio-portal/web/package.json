@@ -6,6 +6,7 @@
   "prettier": "../../infrastructure/tools/portal-api/.prettierrc.json",
   "scripts": {
     "build": "webpack --config ../../infrastructure/tools/portal-web/webpack.config.js --mode production",
+    "widget:build": "webpack --config ../../infrastructure/tools/portal-web/webpack.widget.config.js --mode production",
     "dev": "webpack serve --config ../../infrastructure/tools/portal-web/webpack.config.js --mode development",
     "lint": "eslint --config ../../infrastructure/tools/portal-web/eslint.config.mjs \"src/**/*.{ts,tsx}\" --fix",
     "typecheck": "tsc --noEmit -p tsconfig.json",

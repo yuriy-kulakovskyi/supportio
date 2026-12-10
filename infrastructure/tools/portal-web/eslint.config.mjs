@@ -29,6 +29,23 @@ const layerBoundaries = LAYERS.map((layer, index) => ({
   },
 }));
 
+// The widget entry runs on customers' sites and may use only `shared`, so no
+// portal code (React, federation) can reach its bundle.
+const widgetBoundary = {
+  files: ['src/widget/**/*.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: LAYERS.filter((layer) => layer !== 'shared').map((layer) => ({
+          group: [`@${layer}/*`],
+          message: `The widget may import only from "shared", not "${layer}".`,
+        })),
+      },
+    ],
+  },
+};
+
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
@@ -49,4 +66,5 @@ export default tseslint.config(
     },
   },
   ...layerBoundaries,
+  widgetBoundary,
 );
