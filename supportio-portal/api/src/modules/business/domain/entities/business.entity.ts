@@ -1,3 +1,5 @@
+import { InvalidBalanceWithdrawalError } from '@modules/business/domain/errors/business.errors';
+import { CreditAmount } from '@modules/business/domain/value_objects/credit-amount';
 import { BusinessName } from '@modules/business/domain/value_objects/business-name';
 import { Email } from '@modules/business/domain/value_objects/email';
 
@@ -11,10 +13,17 @@ export class BusinessEntity {
     private businessName: BusinessName | null,
     private readonly businessEmail: Email,
     public readonly createdAt: Date,
+    private currentBalance: CreditAmount,
   ) {}
 
   public static create(id: string, email: string, now: Date): BusinessEntity {
-    return new BusinessEntity(id, null, new Email(email), now);
+    return new BusinessEntity(
+      id,
+      null,
+      new Email(email),
+      now,
+      new CreditAmount(0),
+    );
   }
 
   public get name(): string | null {
@@ -25,8 +34,22 @@ export class BusinessEntity {
     return this.businessEmail.value;
   }
 
+  public get balance(): CreditAmount {
+    return this.currentBalance;
+  }
+
   public get isOnboarded(): boolean {
     return this.businessName !== null;
+  }
+
+  public withdrawBalance(amount: CreditAmount): void {
+    if (amount.value <= 0 || amount.value > this.currentBalance.value) {
+      throw new InvalidBalanceWithdrawalError();
+    }
+
+    this.currentBalance = new CreditAmount(
+      this.currentBalance.value - amount.value,
+    );
   }
 
   public rename(newName: string): void {

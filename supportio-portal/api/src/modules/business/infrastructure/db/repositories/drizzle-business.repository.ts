@@ -40,10 +40,10 @@ export class DrizzleBusinessRepository extends BusinessRepository {
   }
 
   async update(business: BusinessEntity): Promise<void> {
-    // id, email and createdAt are fixed at first login; only the name is editable.
+    // id, email and createdAt are fixed at first login.
     await this.db
       .update(businessAccounts)
-      .set({ name: business.name })
+      .set({ name: business.name, balance: business.balance.value })
       .where(eq(businessAccounts.id, business.id));
   }
 }

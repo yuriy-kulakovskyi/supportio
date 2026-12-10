@@ -16,6 +16,7 @@ export const businessAccounts = pgTable('business_account', {
   id: varchar({ length: 64 }).primaryKey(),
   name: varchar({ length: 255 }),
   email: varchar({ length: 254 }).notNull().unique(),
+  balance: integer().notNull().default(0),
   createdAt: timestamp({ withTimezone: true }).notNull(),
 });
 

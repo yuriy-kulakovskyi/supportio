@@ -1,0 +1,1 @@
+ALTER TABLE "business_account" ADD COLUMN "balance" integer DEFAULT 0 NOT NULL;
