@@ -14,6 +14,7 @@ export class BusinessEntity {
     private readonly businessEmail: Email,
     public readonly createdAt: Date,
     private currentBalance: CreditAmount,
+    private suspended = false,
   ) {}
 
   public static create(id: string, email: string, now: Date): BusinessEntity {
@@ -38,6 +39,10 @@ export class BusinessEntity {
     return this.currentBalance;
   }
 
+  public get isSuspended(): boolean {
+    return this.suspended;
+  }
+
   public get isOnboarded(): boolean {
     return this.businessName !== null;
   }
@@ -50,6 +55,14 @@ export class BusinessEntity {
     this.currentBalance = new CreditAmount(
       this.currentBalance.value - amount.value,
     );
+  }
+
+  public suspend(): void {
+    this.suspended = true;
+  }
+
+  public restore(): void {
+    this.suspended = false;
   }
 
   public rename(newName: string): void {

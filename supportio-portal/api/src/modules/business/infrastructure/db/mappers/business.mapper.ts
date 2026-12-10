@@ -13,6 +13,7 @@ export function toEntity(row: BusinessRow): BusinessEntity {
     new Email(row.email),
     row.createdAt,
     new CreditAmount(row.balance),
+    row.isSuspended,
   );
 }
 
@@ -22,6 +23,7 @@ export function toRow(business: BusinessEntity): BusinessRow {
     name: business.name,
     email: business.email,
     balance: business.balance.value,
+    isSuspended: business.isSuspended,
     createdAt: business.createdAt,
   };
 }

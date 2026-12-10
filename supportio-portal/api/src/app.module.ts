@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 
 import { AgentModule } from '@modules/agent/agent.module';
+import { ApiKeyModule } from '@modules/api_key/api-key.module';
 import { BottleneckModule } from '@modules/bottleneck/bottleneck.module';
 import { BusinessModule } from '@modules/business/business.module';
 import { CallModule } from '@modules/call/call.module';
@@ -44,6 +45,7 @@ import { SuccessResponseInterceptor } from '@shared/interceptors/success-respons
     BusinessModule,
     PhoneNumberModule,
     AgentModule,
+    ApiKeyModule,
     KnowledgeModule,
     MessagingModule,
     CallerProfileModule,

@@ -17,6 +17,7 @@ export const businessAccounts = pgTable('business_account', {
   name: varchar({ length: 255 }),
   email: varchar({ length: 254 }).notNull().unique(),
   balance: integer().notNull().default(0),
+  isSuspended: boolean().notNull().default(false),
   createdAt: timestamp({ withTimezone: true }).notNull(),
 });
 
@@ -42,6 +43,22 @@ export const phoneNumbers = pgTable(
       .where(sql`${table.releasedAt} IS NULL`),
     index('phone_number_business_idx').on(table.businessId),
   ],
+);
+
+export const apiKeys = pgTable(
+  'api_key',
+  {
+    id: uuid().primaryKey(),
+    businessId: varchar({ length: 64 })
+      .notNull()
+      .references(() => businessAccounts.id),
+    secretHash: varchar({ length: 64 }).notNull().unique(),
+    scopes: jsonb().$type<string[]>().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    lastUsedAt: timestamp({ withTimezone: true }),
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [index('api_key_business_idx').on(table.businessId)],
 );
 
 export const agents = pgTable(

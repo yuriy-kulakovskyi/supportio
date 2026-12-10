@@ -43,7 +43,11 @@ export class DrizzleBusinessRepository extends BusinessRepository {
     // id, email and createdAt are fixed at first login.
     await this.db
       .update(businessAccounts)
-      .set({ name: business.name, balance: business.balance.value })
+      .set({
+        name: business.name,
+        balance: business.balance.value,
+        isSuspended: business.isSuspended,
+      })
       .where(eq(businessAccounts.id, business.id));
   }
 }

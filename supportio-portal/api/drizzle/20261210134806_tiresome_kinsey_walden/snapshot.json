@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c4a48da0-df15-433e-af38-28b2226e3276",
+  "prevIds": [
+    "529c4fb3-8a6f-4bff-8e3d-7cdd2f7e818b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "business_account",
+        "isSuspended"
+      ],
+      "writes": [
+        "s|col|public.business_account.isSuspended",
+        "n|col|public.business_account.isSuspended",
+        "e|col|public.business_account.isSuspended"
+      ],
+      "reads": [
+        "n|tbl|public.business_account",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "business_account",
+        "name": "isSuspended",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

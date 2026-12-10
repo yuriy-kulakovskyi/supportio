@@ -18,7 +18,18 @@ describe('BusinessEntity', () => {
     expect(business.name).toBeNull();
     expect(business.isOnboarded).toBe(false);
     expect(business.balance.value).toBe(0);
+    expect(business.isSuspended).toBe(false);
     expect(business.createdAt).toBe(NOW);
+  });
+
+  it('can be suspended and restored', () => {
+    const business = BusinessEntity.create('usr_1', 'owner@acme.com', NOW);
+
+    business.suspend();
+    expect(business.isSuspended).toBe(true);
+
+    business.restore();
+    expect(business.isSuspended).toBe(false);
   });
 
   it('withdraws whole credits from the balance', () => {
