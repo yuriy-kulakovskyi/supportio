@@ -102,7 +102,8 @@ Outside modules: `src/shared/` (errors, filters, interceptors, pipes, interfaces
 
 ### Business and auth
 - A business **is** an Alt Auth user: its id is the Alt Auth `user_id` (also the `business_id` the call engine sees). It is a local snapshot taken on first login by `POST /business/sync`; later syncs return it unchanged, and local edits never flow back to Alt Auth.
-- `AuthGuard` verifies the session token in Alt Auth's backend mode (`ALT_AUTH_API_KEY`), which never rotates the token. Only the frontend exchanges `login_code`s.
+- Login: the frontend redirects to Alt Auth's hosted login page, gets back a `login_code`, and sends it as `{ loginCode }` to `POST /auth/login`. The API exchanges it with Alt Auth (without the API key: only that mode returns a session token), creates the business on first login, and sets the token in the `supportio_session` cookie (`HttpOnly`, `SameSite=Strict`, `Secure` in production). The browser never sees the token.
+- `AuthGuard` takes a `Bearer` header (server clients) or else the session cookie, and verifies it in Alt Auth's backend mode (`ALT_AUTH_API_KEY`), which never rotates the token. A cookie-authenticated request that changes something must echo the `supportio_csrf` cookie in the `X-CSRF-Token` header (403 otherwise); `CsrfGuard` runs that check alone, e.g. for `POST /auth/logout`, which clears both cookies even when the session has expired. Cookie names and options live in `@presentation/constants/session.constants`.
 
 ### Logging
 - No `console.log`. Guards and infrastructure may log purely technical events with Nest's `Logger`; never log tokens, API keys or full user payloads.

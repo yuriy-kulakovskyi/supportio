@@ -15,12 +15,20 @@ import type { Request } from 'express';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 
+import { SESSION_COOKIE } from '@presentation/constants/session.constants';
+import { assertCsrfToken, readCookie } from '@presentation/guards/csrf.guard';
 import { IUserResponse } from '@shared/interfaces/user/user.interface';
 
 type AuthenticatedRequest = Request & {
   user?: IUserResponse['user'];
   businessId?: string;
 };
+
+function readBearerToken(header: string | string[] | undefined): string | null {
+  if (typeof header !== 'string') return null;
+  const match = /^Bearer\s+(\S+)$/i.exec(header);
+  return match?.[1] ?? null;
+}
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -31,12 +39,16 @@ export class AuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const header = request.headers['authorization'];
-    const [type, token] = header?.split(' ') ?? [];
+    // A Bearer header (server clients) wins; browsers send the cookie.
+    const token =
+      header === undefined
+        ? readCookie(request, SESSION_COOKIE)
+        : readBearerToken(header);
 
-    if (type?.toLowerCase() !== 'bearer')
-      throw new UnauthorizedException('Invalid authorization type');
     if (!token)
-      throw new UnauthorizedException('Authorization token is missing');
+      throw new UnauthorizedException('Session token is missing or invalid');
+    // Before Alt Auth is asked, so a forged request costs it nothing.
+    assertCsrfToken(request);
 
     if (!process.env.VERIFY_TOKEN_URL) {
       throw new InternalServerErrorException(
