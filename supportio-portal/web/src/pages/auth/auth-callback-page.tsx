@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { useSession } from '@entities/session/model/session-context';
+import { useSession } from '@features/auth/model/session-context';
 import { readLoginCode } from '@shared/config/alt-auth';
+import { primaryButton } from '@shared/ui/button';
+import { AlertIcon } from '@shared/ui/icons';
+import { IconBadge, Spinner, StatusScreen } from '@shared/ui/status-screen';
 
 interface AuthCallbackPageProps {
   // Called once the session exists, so the app can leave the callback.
@@ -35,17 +38,29 @@ export function AuthCallbackPage({ onSignedIn }: AuthCallbackPageProps) {
 
   if (error) {
     return (
-      <main>
-        <h1>Sign-in failed</h1>
-        <p role="alert">{error}</p>
-        <a href="/">Return to the portal</a>
-      </main>
+      <StatusScreen
+        icon={
+          <IconBadge tone="danger">
+            <AlertIcon size={22} />
+          </IconBadge>
+        }
+        title="Sign-in failed"
+      >
+        <p className="mt-2 text-sm leading-6 text-muted" role="alert">
+          {error}
+        </p>
+        <a className={`${primaryButton} mt-7 w-full`} href="/">
+          Return to the portal
+        </a>
+      </StatusScreen>
     );
   }
 
   return (
-    <main>
-      <h1>Signing you in…</h1>
-    </main>
+    <StatusScreen icon={<Spinner />} live title="Signing you in">
+      <p className="mt-2 text-sm text-muted">
+        Securing your connection to Supportio…
+      </p>
+    </StatusScreen>
   );
 }
