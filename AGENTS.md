@@ -105,6 +105,8 @@ Outside modules: `src/shared/` (errors, filters, interceptors, pipes, interfaces
 - Login: the frontend redirects to Alt Auth's hosted login page, gets back a `login_code`, and sends it as `{ loginCode }` to `POST /auth/login`. The API exchanges it with Alt Auth (without the API key: only that mode returns a session token), creates the business on first login, and sets the token in the `supportio_session` cookie (`HttpOnly`, `SameSite=Strict`, `Secure` in production). The browser never sees the token.
 - `AuthGuard` takes a `Bearer` header (server clients) or else the session cookie, and verifies it in Alt Auth's backend mode (`ALT_AUTH_API_KEY`), which never rotates the token. A cookie-authenticated request that changes something must echo the `supportio_csrf` cookie in the `X-CSRF-Token` header (403 otherwise); `CsrfGuard` runs that check alone, e.g. for `POST /auth/logout`, which clears both cookies even when the session has expired. Cookie names and options live in `@presentation/constants/session.constants`.
 
+- Two key types, never mixed. **Secret** keys (`sk_…`, header `x-api-key`, hashed at rest) let a business's own servers manage components through `/components`. **Publishable** keys (`pk_live_…`, header `X-Supportio-Key`, stored as is) ship in website code: they only resolve that business's components through `GET /public/components/:publicId`, and only from the key's allowed origins (403 otherwise). The website embed is the `@supportio/embed` package in `supportio-portal/packages/embed`; it never receives a secret key.
+
 ### Logging
 - No `console.log`. Guards and infrastructure may log purely technical events with Nest's `Logger`; never log tokens, API keys or full user payloads.
 

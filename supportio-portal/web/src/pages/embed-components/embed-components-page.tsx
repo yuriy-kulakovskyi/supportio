@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router';
 import { toast } from 'react-toastify';
 
 import {
@@ -11,8 +12,10 @@ import {
 } from '@shared/api/portal-api';
 import type {
   PhoneNumber,
+  PublishableKey,
   SharedComponent,
 } from '@shared/api/portal-api.interfaces';
+import { listPublishableKeys } from '@shared/api/publishable-keys-api';
 import { copyText } from '@shared/lib/clipboard';
 import { errorMessage } from '@shared/lib/errors';
 import { useAsync } from '@shared/lib/use-async';
@@ -22,7 +25,7 @@ import {
   textButton,
 } from '@shared/ui/button';
 import { ConfirmButton } from '@shared/ui/confirm-button';
-import { FIELD, FIELD_LABEL } from '@shared/ui/form';
+import { FIELD, FIELD_LABEL, HINT } from '@shared/ui/form';
 import { CopyIcon, InfoIcon } from '@shared/ui/icons';
 import {
   EmptyState,
@@ -35,26 +38,58 @@ import {
 async function loadEmbeds(): Promise<{
   numbers: PhoneNumber[];
   components: SharedComponent[];
+  keys: PublishableKey[];
 }> {
-  const [numbers, components] = await Promise.all([
+  const [numbers, components, keys] = await Promise.all([
     listPhoneNumbers(),
     listComponents(),
+    listPublishableKeys(),
   ]);
   return {
     numbers: numbers.filter((number) => !number.releasedAt),
     components: components.filter((component) => !component.revokedAt),
+    keys: keys.filter((key) => !key.revokedAt),
   };
 }
 
-function snippetFor(publicId: string): string {
-  return (
-    `<script src="${window.location.origin}/widget/v1/widget.js" defer></script>\n` +
-    `<supportio-phone-number component-id="${publicId}"></supportio-phone-number>`
-  );
+type Framework = 'react' | 'html';
+
+const INSTALL = 'npm install @supportio/embed';
+// Shown until the business has a publishable key, so the snippet's shape
+// is clear; it never works as is.
+const KEY_PLACEHOLDER = 'pk_live_YOUR_PUBLISHABLE_KEY';
+
+// Only public values: the publishable key and the component's public id.
+// A secret key never appears here.
+function snippetFor(
+  framework: Framework,
+  apiKey: string,
+  publicId: string,
+): string {
+  if (framework === 'react') {
+    return [
+      "import { SupportioPhoneNumber } from '@supportio/embed/react';",
+      '',
+      `<SupportioPhoneNumber apiKey="${apiKey}" componentId="${publicId}" />`,
+    ].join('\n');
+  }
+  return [
+    '<script type="module">',
+    "  import { defineSupportioPhoneNumber } from '@supportio/embed';",
+    '  defineSupportioPhoneNumber();',
+    '</script>',
+    '',
+    `<supportio-phone-number api-key="${apiKey}" component-id="${publicId}"></supportio-phone-number>`,
+  ].join('\n');
 }
 
 export function EmbedComponentsPage() {
   const embeds = useAsync(loadEmbeds, []);
+  const [chosenKey, setChosenKey] = useState('');
+  const keys = embeds.data?.keys ?? [];
+  // The chosen key while it is still live, else the newest one.
+  const apiKey =
+    keys.find((key) => key.key === chosenKey)?.key ?? keys[0]?.key ?? null;
 
   return (
     <>
@@ -71,13 +106,42 @@ export function EmbedComponentsPage() {
             onCreated={embeds.reload}
           />
           <Panel
+            action={
+              keys.length > 0 && (
+                <select
+                  aria-label="Publishable key for the snippets"
+                  className={`${FIELD} w-auto max-w-72 font-mono text-xs`}
+                  onChange={(event) => setChosenKey(event.target.value)}
+                  value={apiKey ?? ''}
+                >
+                  {keys.map((key) => (
+                    <option key={key.id} value={key.key}>
+                      {key.key.slice(0, 16)}… · {key.allowedOrigins[0]}
+                      {key.allowedOrigins.length > 1
+                        ? ` +${key.allowedOrigins.length - 1}`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+              )
+            }
             badge={`${embeds.data.components.length} active`}
             title="Your components"
           >
+            {!keys.length && (
+              <p className="mb-4 rounded-lg border border-warning/20 bg-warning-soft p-3 text-[13px] text-warning">
+                The snippets need a publishable key.{' '}
+                <Link className="font-medium underline" to="/api-keys">
+                  Create one on API keys
+                </Link>{' '}
+                with your website’s address.
+              </p>
+            )}
             {embeds.data.components.length ? (
               <div className="grid gap-4 xl:grid-cols-2">
                 {embeds.data.components.map((component) => (
                   <ComponentCard
+                    apiKey={apiKey ?? KEY_PLACEHOLDER}
                     component={component}
                     key={component.id}
                     numbers={embeds.data?.numbers ?? []}
@@ -98,11 +162,25 @@ export function EmbedComponentsPage() {
               <strong className="text-[13px] font-semibold text-ink">
                 Developer instructions
               </strong>
-              <p className="mt-1 text-[13px] leading-5 text-body">
-                Add the script and custom element snippet to your site. It
-                contains only a public component ID. API keys are server-side
-                credentials—never paste an API key into browser code or a
-                website.
+              <ol className="mt-1 list-decimal space-y-1 pl-4 text-[13px] leading-5 text-body">
+                <li>
+                  Install the package:{' '}
+                  <code className="font-mono text-xs text-ink">{INSTALL}</code>
+                </li>
+                <li>
+                  Paste a component’s React or HTML snippet where the number
+                  should appear.
+                </li>
+                <li>
+                  The snippet holds a <strong>publishable</strong> key, which is
+                  safe in website code: it only shows your numbers, and only on
+                  the websites listed for it. Never paste a{' '}
+                  <strong>secret</strong> key into a website.
+                </li>
+              </ol>
+              <p className={`${HINT} mt-2`}>
+                If your account is suspended, embeds show no number until it is
+                restored.
               </p>
             </div>
           </div>
@@ -190,10 +268,12 @@ function CreateComponent({
 }
 
 function ComponentCard({
+  apiKey,
   component,
   numbers,
   onChanged,
 }: {
+  apiKey: string;
   component: SharedComponent;
   numbers: PhoneNumber[];
   onChanged: () => void;
@@ -201,8 +281,9 @@ function ComponentCard({
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(component.label ?? '');
   const [busy, setBusy] = useState(false);
+  const [framework, setFramework] = useState<Framework>('react');
   const linked = numbers.find((n) => n.id === component.phoneNumberId);
-  const snippet = snippetFor(component.publicId);
+  const snippet = snippetFor(framework, apiKey, component.publicId);
 
   const run = async (action: () => Promise<unknown>, done: string) => {
     setBusy(true);
@@ -275,7 +356,28 @@ function ComponentCard({
               {linked?.number ?? 'Unavailable'}
             </strong>
           </p>
-          <pre className="mt-3 whitespace-pre-wrap break-all rounded-lg border border-line bg-code px-3.5 py-3 font-mono text-xs leading-[1.6] text-[#374151]">
+          <div
+            aria-label="Snippet for"
+            className="mt-3 inline-flex rounded-lg border border-line-strong p-0.5"
+            role="group"
+          >
+            {(['react', 'html'] as const).map((option) => (
+              <button
+                aria-pressed={framework === option}
+                className={`h-7 rounded-md px-2.5 text-xs font-medium transition ${
+                  framework === option
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-body hover:bg-subtle hover:text-ink'
+                }`}
+                key={option}
+                onClick={() => setFramework(option)}
+                type="button"
+              >
+                {option === 'react' ? 'React' : 'HTML'}
+              </button>
+            ))}
+          </div>
+          <pre className="mt-2 overflow-x-auto whitespace-pre rounded-lg border border-line bg-code px-3.5 py-3 font-mono text-xs leading-[1.6] text-[#374151]">
             {snippet}
           </pre>
           <div className="mt-3 flex flex-wrap gap-2">

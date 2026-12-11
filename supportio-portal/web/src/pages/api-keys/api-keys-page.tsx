@@ -23,6 +23,8 @@ import type { ColDef, ICellRendererParams } from '@shared/ui/data-grid';
 import { CopyIcon, PlusIcon } from '@shared/ui/icons';
 import { EmptyState, LoadState, PageHeader, Panel } from '@shared/ui/page';
 
+import { PublishableKeysPanel } from '@pages/api-keys/ui/publishable-keys-panel';
+
 const SCOPES: { value: ApiKeyScope; label: string }[] = [
   { value: 'component:read', label: 'Read components' },
   { value: 'component:manage', label: 'Manage components' },
@@ -135,9 +137,10 @@ export function ApiKeysPage() {
   return (
     <>
       <PageHeader
-        description="Credentials for your own servers to manage components. Never use them in a website."
+        description="Publishable keys let your website show your number. Secret keys let your own servers manage components."
         title="API keys"
       />
+      <PublishableKeysPanel />
       <Panel
         action={
           <button
@@ -157,8 +160,8 @@ export function ApiKeysPage() {
           </button>
         }
         badge={keys.data ? `${keys.data.length} active` : undefined}
-        description="Choose what a new key may do."
-        title="Keys"
+        description="For your own servers only. Never put a secret key in a website or app."
+        title="Secret keys"
       >
         <fieldset className="mb-4 flex flex-wrap gap-x-5 gap-y-2">
           <legend className="sr-only">Scopes for a new key</legend>

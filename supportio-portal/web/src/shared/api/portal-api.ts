@@ -24,6 +24,7 @@ export type {
   KnowledgeDocumentInput,
   KnowledgeStatus,
   Page,
+  PublishableKey,
   ResolvedCase,
   SyncStatus,
   ApiKey,

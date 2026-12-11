@@ -56,6 +56,14 @@ const component = {
   updatedAt: '2025-01-01T00:00:00.000Z',
   revokedAt: null,
 };
+const publishableKey = {
+  id: 'pk-1',
+  key: 'pk_live_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  allowedOrigins: ['https://acme.com'],
+  createdAt: '2025-01-01T00:00:00.000Z',
+  lastUsedAt: null,
+  revokedAt: null,
+};
 const emptyPage = { items: [], nextCursor: null };
 
 function success(data: unknown) {
@@ -90,6 +98,7 @@ function serve(overrides: Record<string, Handler> = {}) {
     'GET /agents': () => [],
     'GET /api-keys': () => [apiKey],
     'GET /components': () => [component],
+    'GET /publishable-keys': () => [publishableKey],
     'GET /calls': () => ({ items: [{}, {}, {}], nextCursor: null }),
     'GET /caller-profiles': () => ({ items: [{}], nextCursor: 'next' }),
     'GET /bottlenecks': () => emptyPage,
@@ -321,6 +330,31 @@ describe('App', () => {
     expect(localStorage.getItem('supportio:sidebar-collapsed')).toBeNull();
   });
 
+  it('creates a publishable key for the listed websites', async () => {
+    window.history.replaceState({}, '', '/api-keys');
+    const spy = serve({
+      'GET /publishable-keys': () => [],
+      'POST /publishable-keys': () => publishableKey,
+    });
+
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText('Allowed websites'), {
+      target: { value: 'https://acme.com\n\nhttps://shop.acme.com, ' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create publishable key' }),
+    );
+
+    await waitFor(() =>
+      expect(callsTo(spy, 'POST', '/publishable-keys')[0]?.data).toBe(
+        JSON.stringify({
+          allowedOrigins: ['https://acme.com', 'https://shop.acme.com'],
+        }),
+      ),
+    );
+    expect(screen.getByRole('heading', { name: 'Secret keys' })).toBeTruthy();
+  });
+
   it('creates an embed component and copies only its public snippet', async () => {
     window.history.replaceState({}, '', '/embed-components');
     const writeText = jest.fn().mockResolvedValue(undefined);
@@ -349,10 +383,34 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy embed snippet' }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
-        '<script src="http://localhost/widget/v1/widget.js" defer></script>\n' +
-          '<supportio-phone-number component-id="cmp_public-only-id"></supportio-phone-number>',
+        "import { SupportioPhoneNumber } from '@supportio/embed/react';\n\n" +
+          '<SupportioPhoneNumber apiKey="pk_live_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" componentId="cmp_public-only-id" />',
       ),
     );
+
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy embed snippet' }));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenLastCalledWith(
+        expect.stringContaining(
+          '<supportio-phone-number api-key="pk_live_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" component-id="cmp_public-only-id"></supportio-phone-number>',
+        ),
+      ),
+    );
+  });
+
+  it('asks for a publishable key before the snippets work', async () => {
+    window.history.replaceState({}, '', '/embed-components');
+    serve({ 'GET /publishable-keys': () => [] });
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole('link', { name: 'Create one on API keys' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/pk_live_YOUR_PUBLISHABLE_KEY/, { selector: 'pre' }),
+    ).toBeTruthy();
   });
 
   it('adds a knowledge document from its own page', async () => {

@@ -164,3 +164,14 @@ export interface ResolvedCase {
   resolution: string;
   learnedAt: string;
 }
+
+// The key a website's embed uses: public by design, so it is always shown,
+// and it works only from its allowed origins.
+export interface PublishableKey {
+  id: string;
+  key: string;
+  allowedOrigins: string[];
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
