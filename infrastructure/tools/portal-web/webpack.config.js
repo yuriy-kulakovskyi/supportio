@@ -97,9 +97,22 @@ module.exports = (_env, argv) => ({
     // The page is only a mount point, so it is generated here.
     new HtmlWebpackPlugin({
       title: 'Supportio Portal',
+      favicon: resolve(projectRoot, 'favicon.svg'),
       meta: { viewport: 'width=device-width, initial-scale=1' },
+      // Browser routes such as /calls must load the entry bundle from the
+      // site root instead of resolving it relative to the current route.
+      publicPath: '/',
       templateContent: ({ htmlWebpackPlugin }) =>
-        `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>${htmlWebpackPlugin.options.title}</title></head><body><div id="root"></div></body></html>`,
+        `<!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <title>${htmlWebpackPlugin.options.title}</title>
+          </head>
+          <body>
+            <div id="root"></div>
+          </body>
+          </html>`,
     }),
   ],
   devtool: argv.mode === 'production' ? 'source-map' : 'eval-source-map',
