@@ -26,13 +26,13 @@ export function toAssistantSettings(agent: AgentEntity) {
     // caller hearing silence.
     ...(persona.greeting
       ? {
-          firstMessage: persona.greeting,
-          firstMessageMode: 'assistant-speaks-first',
-        }
+        firstMessage: persona.greeting,
+        firstMessageMode: 'assistant-speaks-first',
+      }
       : {
-          firstMessageMode:
-            'assistant-speaks-first-with-model-generated-message',
-        }),
+        firstMessageMode:
+          'assistant-speaks-first-with-model-generated-message',
+      }),
     model: {
       provider: LLM_PROVIDER,
       model: LLM_MODEL,
@@ -44,6 +44,24 @@ export function toAssistantSettings(agent: AgentEntity) {
     transcriber: { ...TRANSCRIBER, language: callSettings.language },
     maxDurationSeconds: callSettings.maxCallDuration,
     serverMessages: SERVER_MESSAGES,
+    analysisPlan: {
+      "minMessagesThreshold": 2,
+      "summaryPrompt": "Summarize the call in 2-3 concise bullet points covering the caller's issue and resolution.",
+      "structuredDataPrompt": "Extract the caller's intent and urgency level from the transcript.",
+      "structuredDataSchema": {
+        "type": "object",
+        "properties": {
+          "intent": { "type": "string" },
+          "urgency": {
+            "type": "string",
+            "enum": ["low", "medium", "high"]
+          }
+        },
+        "required": ["intent", "urgency"]
+      },
+      "successEvaluationPrompt": "Did the assistant accurately address the caller's main request?",
+      "successEvaluationRubric": "PassFail"
+    }
   };
 }
 
