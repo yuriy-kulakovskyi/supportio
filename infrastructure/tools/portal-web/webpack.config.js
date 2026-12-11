@@ -126,7 +126,9 @@ module.exports = (_env, argv) => ({
     // API needs no CORS for the portal.
     proxy: [
       {
-        context: ['/api'],
+        // Only /api and /api/…: a bare '/api' prefix would also send the
+        // portal's own /api-keys page to the API.
+        context: (path) => path === '/api' || path.startsWith('/api/'),
         target: 'http://localhost:3000',
         pathRewrite: { '^/api': '' },
       },
