@@ -1,24 +1,39 @@
-export interface AuthUser {
-  user_id: string;
-  email: string;
-  first_name: string;
-  last_name: string;
-  role: string;
-  picture: string;
-  external_id: string;
-}
+import axios, { AxiosHeaders } from 'axios';
+import type { AxiosRequestConfig } from 'axios';
 
-interface SuccessEnvelope<T> {
-  success: true;
-  data: T;
-}
+import type {
+  ApiKey,
+  ApiKeyScope,
+  AuthUser,
+  BusinessProfile,
+  CreatedApiKey,
+  ErrorEnvelope,
+  PhoneNumber,
+  SharedComponent,
+  SuccessEnvelope,
+} from '@shared/api/portal-api.interfaces';
 
-interface ErrorEnvelope {
-  success: false;
-  statusCode: number;
-  detail: string;
-  title: string;
-}
+export type {
+  Agent,
+  AgentInput,
+  AvailableNumber,
+  Call,
+  CallerProfile,
+  CallSummary,
+  KnowledgeDocument,
+  KnowledgeDocumentInput,
+  KnowledgeStatus,
+  Page,
+  ResolvedCase,
+  SyncStatus,
+  ApiKey,
+  ApiKeyScope,
+  AuthUser,
+  BusinessProfile,
+  CreatedApiKey,
+  PhoneNumber,
+  SharedComponent,
+} from '@shared/api/portal-api.interfaces';
 
 export class PortalApiError extends Error {
   constructor(
@@ -32,7 +47,7 @@ export class PortalApiError extends Error {
 export async function exchangeLoginCode(loginCode: string): Promise<AuthUser> {
   const result = await request<{ user: AuthUser }>('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ loginCode }),
+    data: JSON.stringify({ loginCode }),
   });
   return result.user;
 }
@@ -49,30 +64,117 @@ export async function logout(): Promise<void> {
   });
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set('Accept', 'application/json');
-  if (init.body !== undefined) headers.set('Content-Type', 'application/json');
+export function getBusiness(): Promise<BusinessProfile> {
+  return request('/business/me');
+}
 
-  const response = await fetch(`/api${path}`, {
-    ...init,
-    credentials: 'include',
-    headers,
+export function updateBusinessName(name: string): Promise<BusinessProfile> {
+  return request('/business/me/name', {
+    method: 'PATCH',
+    data: JSON.stringify({ name }),
   });
-  const payload: unknown = await response.json();
+}
 
-  if (!response.ok) {
-    const error = payload as Partial<ErrorEnvelope>;
-    throw new PortalApiError(
-      response.status,
-      error.detail ?? 'The portal request failed.',
-    );
+export function listPhoneNumbers(): Promise<PhoneNumber[]> {
+  return request('/phone-numbers');
+}
+
+export function listApiKeys(): Promise<ApiKey[]> {
+  return request('/api-keys');
+}
+
+export function createApiKey(scopes: ApiKeyScope[]): Promise<CreatedApiKey> {
+  return request('/api-keys', {
+    method: 'POST',
+    data: JSON.stringify({ scopes }),
+  });
+}
+
+export function revokeApiKey(id: string): Promise<ApiKey> {
+  return request(`/api-keys/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function rotateApiKey(id: string): Promise<CreatedApiKey> {
+  return request(`/api-keys/${encodeURIComponent(id)}/rotate`, {
+    method: 'POST',
+  });
+}
+
+export function listComponents(): Promise<SharedComponent[]> {
+  return request('/components');
+}
+
+export function createComponent(input: {
+  phoneNumberId: string;
+  label?: string;
+}): Promise<SharedComponent> {
+  return request('/components', {
+    method: 'POST',
+    data: JSON.stringify(input),
+  });
+}
+
+export function updateComponent(
+  id: string,
+  changes: { phoneNumberId?: string; label?: string | null },
+): Promise<SharedComponent> {
+  return request(`/components/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    data: JSON.stringify(changes),
+  });
+}
+
+export function revokeComponent(id: string): Promise<SharedComponent> {
+  return request(`/components/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+type PortalRequestOptions = Pick<AxiosRequestConfig, 'method'> & {
+  data?: string;
+  headers?: Record<string, string>;
+};
+
+export async function request<T>(
+  path: string,
+  init: PortalRequestOptions = {},
+): Promise<T> {
+  const headers = AxiosHeaders.from(init.headers);
+  headers.set('Accept', 'application/json');
+  if (init.data !== undefined) headers.set('Content-Type', 'application/json');
+  const method = (init.method ?? 'GET').toString().toUpperCase();
+  if (
+    !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
+    path !== '/auth/login' &&
+    !headers.has('X-CSRF-Token')
+  ) {
+    headers.set('X-CSRF-Token', readCsrfCookie());
   }
 
-  if (!isSuccessEnvelope<T>(payload)) {
-    throw new PortalApiError(response.status, 'Invalid portal response.');
+  try {
+    const response = await axios.request<SuccessEnvelope<T>>({
+      url: `/api${path}`,
+      method,
+      ...init,
+      headers,
+      withCredentials: true,
+    });
+    if (!isSuccessEnvelope<T>(response.data)) {
+      throw new PortalApiError(response.status, 'Invalid portal response.');
+    }
+    return response.data.data;
+  } catch (error) {
+    if (error instanceof PortalApiError) throw error;
+    if (axios.isAxiosError<ErrorEnvelope>(error)) {
+      throw new PortalApiError(
+        error.response?.status ?? 0,
+        error.response?.data?.detail ?? 'The portal request failed.',
+      );
+    }
+    throw error;
   }
-  return payload.data;
 }
 
 function readCsrfCookie(): string {
