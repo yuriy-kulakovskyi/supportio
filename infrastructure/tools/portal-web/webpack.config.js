@@ -108,13 +108,15 @@ module.exports = (_env, argv) => ({
     port: 3001,
     historyApiFallback: true,
     static: [
-      // The widget build (`widget:build`), at the URL embed snippets use.
+      // The @supportio/embed package's build, so the demo page loads it as
+      // a site importing it from npm would: `pnpm --filter
+      // @supportio/embed build` first.
       {
-        directory: resolve(projectRoot, 'widget-dist'),
-        publicPath: '/widget',
+        directory: resolve(projectRoot, '../packages/embed/dist'),
+        publicPath: '/embed-dev',
         watch: true,
       },
-      // A plain page that embeds the widget like a customer's site does.
+      // A plain page that embeds the component like a customer's site does.
       {
         directory: resolve(__dirname, 'embed-demo'),
         publicPath: '/embed-demo',

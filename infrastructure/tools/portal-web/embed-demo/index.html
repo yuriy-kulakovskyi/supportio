@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Embed demo</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 40px 16px;
+        font-family: Georgia, serif;
+        background: #fffaf0;
+        color: #222;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+      }
+      code {
+        background: #f1ece0;
+        padding: 2px 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      A stand-in for a customer's site: plain HTML, its own styles, no portal
+      code, and @supportio/embed loaded as an ES module. Open
+      /embed-demo/?key=pk_live_…&id=cmp_… with a publishable key whose
+      allowed origins include this page's origin (http://localhost:3001).
+    -->
+    <main>
+      <h1>Acme Plumbing</h1>
+      <p>Questions about your booking? Call us:</p>
+      <supportio-phone-number id="demo"></supportio-phone-number>
+      <p id="hint" hidden>
+        Add <code>?key=pk_live_…&amp;id=cmp_…</code> to this URL.
+      </p>
+    </main>
+    <script type="module">
+      import { defineSupportioPhoneNumber } from '/embed-dev/index.js';
+
+      // From the URL only for this demo; a real site writes them into the
+      // element (or the React component's props).
+      const params = new URLSearchParams(location.search);
+      const element = document.getElementById('demo');
+      if (params.get('key') && params.get('id')) {
+        element.setAttribute('api-key', params.get('key'));
+        element.setAttribute('component-id', params.get('id'));
+        // The dev API, through the portal's proxy; production needs none.
+        element.setAttribute('api-base', `${location.origin}/api`);
+      } else {
+        document.getElementById('hint').hidden = false;
+      }
+      defineSupportioPhoneNumber();
+    </script>
+  </body>
+</html>
