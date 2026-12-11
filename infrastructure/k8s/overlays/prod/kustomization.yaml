@@ -22,6 +22,9 @@ images:
   - name: supportio-portal-migrate
     newName: ghcr.io/yuriy-kulakovskyi/supportio-portal-migrate
     newTag: main
+  - name: supportio-portal-web
+    newName: ghcr.io/yuriy-kulakovskyi/supportio-portal-web
+    newTag: main
 
 # Non-secret settings, tracked. The repository is public, so anything that
 # names the AWS account (queue URLs, the bucket) lives in secrets/ instead.

@@ -1,5 +1,6 @@
-# The portal API: its own Postgres, Redis for the shared rate-limit counters,
-# the one-off migration and the API (2 replicas). Namespace, image tags,
+# The portal: its own Postgres, Redis for the shared rate-limit counters,
+# the one-off migration, the API (2 replicas) and the web UI in front of it
+# (2 replicas; it proxies /api/ to the API). Namespace, image tags,
 # settings and secrets come from the overlay; this base names what it expects:
 #   ConfigMap portal-config   non-secret settings (TRUST_PROXY_HOPS, queue URLs, …)
 #   Secret    portal-secrets  Alt Auth, Twilio, Vapi, AWS keys
@@ -20,3 +21,4 @@ resources:
   - redis.yaml
   - migrate-job.yaml
   - api.yaml
+  - web.yaml

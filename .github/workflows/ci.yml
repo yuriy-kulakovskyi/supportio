@@ -148,8 +148,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # The portal's two images, same rules: `runtime` serves the API, `migrate`
-  # runs the one-off migration Job. They share their build stages and cache.
+  # The portal's images, same rules: `runtime` serves the API, `migrate` runs
+  # the one-off migration Job (both share their build stages and cache), and
+  # `-web` serves the UI.
   portal-docker-build:
     needs: [portal-checks]
     # Production runs on Apple Silicon (Docker Desktop's Kubernetes), so the
@@ -193,3 +194,20 @@ jobs:
             ${{ env.IMAGE }}-migrate:${{ github.sha }}
             ${{ env.IMAGE }}-migrate:main
           cache-from: type=gha,scope=portal
+
+      # The web UI: production build, so Alt Auth's dev mode stays off.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          file: infrastructure/docker/portal-web.Dockerfile
+          target: runtime
+          build-args: |
+            ALT_AUTH_SOFTWARE_ALIAS=supportio
+            ALT_AUTH_DEV_MODE=false
+          push: ${{ env.PUSH == 'true' }}
+          tags: |
+            ${{ env.IMAGE }}-web:${{ github.sha }}
+            ${{ env.IMAGE }}-web:main
+          cache-from: type=gha,scope=portal-web
+          cache-to: type=gha,mode=max,scope=portal-web

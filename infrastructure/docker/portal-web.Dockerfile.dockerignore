@@ -1,0 +1,14 @@
+# An allowlist: the build context is the whole repository, so everything is
+# excluded unless named here. Above all, no .env file can ever reach the image.
+**
+!infrastructure/tools/portal-web
+!infrastructure/docker/portal-web.nginx.conf.template
+!supportio-portal/web/package.json
+!supportio-portal/web/pnpm-lock.yaml
+!supportio-portal/web/tsconfig.json
+!supportio-portal/web/src
+infrastructure/tools/portal-web/embed-demo
+supportio-portal/web/src/**/*.test.ts
+supportio-portal/web/src/**/*.test.tsx
+supportio-portal/web/src/test-setup.ts
+**/.DS_Store

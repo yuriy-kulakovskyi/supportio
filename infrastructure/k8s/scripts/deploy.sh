@@ -30,6 +30,8 @@ images:
     newTag: "$tag"
   - name: ghcr.io/yuriy-kulakovskyi/supportio-portal-migrate
     newTag: "$tag"
+  - name: ghcr.io/yuriy-kulakovskyi/supportio-portal-web
+    newTag: "$tag"
 EOF
 
 # A Job can't be changed in place; the last deploy's ones go first.
@@ -64,7 +66,9 @@ wait_for_job portal-migrate
 
 echo "==> Apps"
 k apply -k "$work" -l 'supportio.rollout=after-migrate'
-for deployment in engine-api engine-worker portal-api; do
+# portal-web went out with the first apply (it needs no migration); it is
+# waited for here, with the rest.
+for deployment in engine-api engine-worker portal-api portal-web; do
   k -n "$namespace" rollout status "deployment/$deployment" --timeout=10m
 done
 

@@ -171,6 +171,26 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
 
+  # The portal UI, with /api/ proxied to portal-api on the same origin. On
+  # 3001, Alt Auth's dev redirect, so login lands here: stop `pnpm dev` first.
+  portal-web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/portal-web.Dockerfile
+      args:
+        ALT_AUTH_SOFTWARE_ALIAS: supportio
+        # Locally, Alt Auth must redirect to the dev URL (localhost:3001).
+        ALT_AUTH_DEV_MODE: "true"
+    image: supportio-portal-web:local
+    environment:
+      API_UPSTREAM: http://portal-api:3000
+    ports:
+      - "3001:8080"
+    depends_on:
+      portal-api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   portal_postgres_data:
