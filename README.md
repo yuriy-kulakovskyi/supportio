@@ -28,7 +28,9 @@ When a call ends, Supportio saves the conversation and picks out the issues that
 - **supportio-portal:** the monolith app (the second micro-service). It is the portal, where users are able to rent phone numbers, register and setup agents, which will answer users' questions, according to knowledge documents uploaded by businesses through the portal. It is wired by turbo repo config and has 3 main components:
 
 **api** - api of the portal
+
 **web** - ui of the portal
+
 **packages** - folder foe the shared component, which allows businesses to include their phone number on their landings.
 
 ## Services communication and project's architecture
