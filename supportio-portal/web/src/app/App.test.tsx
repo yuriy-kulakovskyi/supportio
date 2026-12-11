@@ -388,7 +388,7 @@ describe('App', () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
+    fireEvent.click(screen.getByRole('button', { name: 'JavaScript' }));
     fireEvent.click(screen.getByRole('button', { name: 'Copy embed snippet' }));
     await waitFor(() =>
       expect(writeText).toHaveBeenLastCalledWith(

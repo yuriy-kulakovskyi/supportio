@@ -115,6 +115,12 @@ module.exports = (_env, argv) => ({
         directory: resolve(projectRoot, '../packages/embed/dist'),
         publicPath: '/embed-dev',
         watch: true,
+        // Test pages on other local ports load it as a module, which a
+        // browser only allows with CORS. Dev only; the package is public.
+        staticOptions: {
+          setHeaders: (response) =>
+            response.setHeader('Access-Control-Allow-Origin', '*'),
+        },
       },
       // A plain page that embeds the component like a customer's site does.
       {

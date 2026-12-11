@@ -52,7 +52,7 @@ async function loadEmbeds(): Promise<{
   };
 }
 
-type Framework = 'react' | 'html';
+type Framework = 'react' | 'javascript';
 
 const INSTALL = 'npm install @supportio/embed';
 // Shown until the business has a publishable key, so the snippet's shape
@@ -73,12 +73,14 @@ function snippetFor(
       `<SupportioPhoneNumber apiKey="${apiKey}" componentId="${publicId}" />`,
     ].join('\n');
   }
+  // A bare import like this needs a bundler; the plain-HTML route is in the
+  // instructions below the snippets.
   return [
-    '<script type="module">',
-    "  import { defineSupportioPhoneNumber } from '@supportio/embed';",
-    '  defineSupportioPhoneNumber();',
-    '</script>',
+    '// In your site’s JavaScript (bundled with Vite, webpack or similar):',
+    "import { defineSupportioPhoneNumber } from '@supportio/embed';",
+    'defineSupportioPhoneNumber();',
     '',
+    '<!-- In your HTML, where the number should appear: -->',
     `<supportio-phone-number api-key="${apiKey}" component-id="${publicId}"></supportio-phone-number>`,
   ].join('\n');
 }
@@ -168,8 +170,11 @@ export function EmbedComponentsPage() {
                   <code className="font-mono text-xs text-ink">{INSTALL}</code>
                 </li>
                 <li>
-                  Paste a component’s React or HTML snippet where the number
-                  should appear.
+                  Paste a component’s React or JavaScript snippet where the
+                  number should appear. Both need a bundler (Vite, webpack,
+                  Next.js…). A plain HTML page can load the package from a CDN
+                  such as jsDelivr with an import map, once it is published to
+                  npm.
                 </li>
                 <li>
                   The snippet holds a <strong>publishable</strong> key, which is
@@ -361,7 +366,7 @@ function ComponentCard({
             className="mt-3 inline-flex rounded-lg border border-line-strong p-0.5"
             role="group"
           >
-            {(['react', 'html'] as const).map((option) => (
+            {(['react', 'javascript'] as const).map((option) => (
               <button
                 aria-pressed={framework === option}
                 className={`h-7 rounded-md px-2.5 text-xs font-medium transition ${
@@ -373,7 +378,7 @@ function ComponentCard({
                 onClick={() => setFramework(option)}
                 type="button"
               >
-                {option === 'react' ? 'React' : 'HTML'}
+                {option === 'react' ? 'React' : 'JavaScript'}
               </button>
             ))}
           </div>
