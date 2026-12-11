@@ -1,0 +1,44 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+@import "tailwindcss" source("../");
+
+/* The portal design's tokens (Supportio dashboard canvas). */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-soft: #eff4ff;
+
+  --color-ink: #111827;
+  --color-body: #4b5563;
+  --color-muted: #6b7280;
+  --color-line: #eef0f3;
+  --color-line-strong: #e5e7eb;
+  --color-subtle: #f3f4f6;
+  --color-surface: #fafafb;
+  --color-code: #f9fafb;
+
+  --color-success: #067647;
+  --color-success-soft: #ecfdf3;
+  --color-warning: #b54708;
+  --color-warning-soft: #fff7e6;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
+}
+
+/* AG Grid's auto-height mode keeps a 150px minimum body, which leaves an
+   empty band under short tables; the rows decide the height here. */
+.ag-layout-auto-height .ag-grid-scrolling-rows {
+  min-height: 0 !important;
+}
+
+/* Rows are taller than the theme's default; centre every cell's content. */
+.ag-cell {
+  display: flex;
+  align-items: center;
+}
+
+button {
+  cursor: pointer;
+}

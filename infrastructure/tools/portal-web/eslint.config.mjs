@@ -13,7 +13,7 @@ const globals = require('globals');
 const tseslint = require('typescript-eslint');
 
 // Feature-Sliced Design: a layer may import only from the layers below it.
-const LAYERS = ['app', 'pages', 'widgets', 'features', 'entities', 'shared'];
+const LAYERS = ['app', 'pages', 'widgets', 'features', 'shared'];
 const layerBoundaries = LAYERS.map((layer, index) => ({
   files: [`src/${layer}/**/*.{ts,tsx}`],
   rules: {

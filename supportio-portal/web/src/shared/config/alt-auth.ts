@@ -1,16 +1,28 @@
-const HOSTED_LOGIN_URL = 'https://login.alternativeauth.com';
-
 // The hosted page for the project's alias. devMode sends the user back to the
 // project's dev redirect URL instead of the production one. Both values are
 // public (they are in the login link anyway), set at build time.
 export function buildLoginUrl(
-  alias: string = __ALT_AUTH_SOFTWARE_ALIAS__,
-  devMode: boolean = __ALT_AUTH_DEV_MODE__,
+  alias?: string,
+  devMode?: boolean,
+  loginUrl?: string,
 ): string | null {
-  if (!alias) return null;
-  const url = new URL(HOSTED_LOGIN_URL);
-  url.searchParams.set('app', alias);
-  if (devMode) url.searchParams.set('devMode', 'true');
+  const softwareAlias =
+    alias ??
+    (typeof __ALT_AUTH_SOFTWARE_ALIAS__ === 'undefined'
+      ? ''
+      : __ALT_AUTH_SOFTWARE_ALIAS__);
+  const useDevMode =
+    devMode ??
+    (typeof __ALT_AUTH_DEV_MODE__ !== 'undefined' && __ALT_AUTH_DEV_MODE__);
+  const hostedLoginUrl =
+    loginUrl ??
+    (typeof __ALT_AUTH_LOGIN_URL__ === 'undefined'
+      ? ''
+      : __ALT_AUTH_LOGIN_URL__);
+  if (!softwareAlias || !hostedLoginUrl) return null;
+  const url = new URL(hostedLoginUrl);
+  url.searchParams.set('app', softwareAlias);
+  if (useDevMode) url.searchParams.set('devMode', 'true');
   return url.href;
 }
 

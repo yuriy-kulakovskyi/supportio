@@ -17,12 +17,18 @@ const {
 // Before the config reads process.env (DefinePlugin below).
 loadEnv(projectRoot);
 
-const LAYERS = ['app', 'pages', 'widgets', 'features', 'entities', 'shared'];
+const LAYERS = ['app', 'pages', 'widgets', 'features', 'shared'];
 
 /** @type {(env: unknown, argv: { mode?: string }) => import('webpack').Configuration} */
 module.exports = (_env, argv) => ({
   context: projectRoot,
-  entry: { portal: './src/index.ts' },
+  entry: {
+    portal: [
+      './src/app/tailwind.css',
+      'react-toastify/dist/ReactToastify.css',
+      './src/index.ts',
+    ],
+  },
   output: {
     path: resolve(projectRoot, 'dist'),
     filename: '[name].[contenthash].js',
@@ -40,6 +46,19 @@ module.exports = (_env, argv) => ({
   module: {
     rules: [
       {
+        test: /\.css$/i,
+        use: [
+          'style-loader',
+          'css-loader',
+          {
+            loader: 'postcss-loader',
+            options: {
+              postcssOptions: { plugins: { '@tailwindcss/postcss': {} } },
+            },
+          },
+        ],
+      },
+      {
         test: /\.tsx?$/,
         loader: 'ts-loader',
         exclude: /node_modules/,
@@ -55,6 +74,9 @@ module.exports = (_env, argv) => ({
     new webpack.DefinePlugin({
       __ALT_AUTH_SOFTWARE_ALIAS__: JSON.stringify(
         process.env.ALT_AUTH_SOFTWARE_ALIAS ?? '',
+      ),
+      __ALT_AUTH_LOGIN_URL__: JSON.stringify(
+        process.env.ALT_AUTH_LOGIN_URL ?? '',
       ),
       __ALT_AUTH_DEV_MODE__: JSON.stringify(
         process.env.ALT_AUTH_DEV_MODE === 'true',
@@ -85,6 +107,19 @@ module.exports = (_env, argv) => ({
     // Alt Auth's dev redirect URL for the project.
     port: 3001,
     historyApiFallback: true,
+    static: [
+      // The widget build (`widget:build`), at the URL embed snippets use.
+      {
+        directory: resolve(projectRoot, 'widget-dist'),
+        publicPath: '/widget',
+        watch: true,
+      },
+      // A plain page that embeds the widget like a customer's site does.
+      {
+        directory: resolve(__dirname, 'embed-demo'),
+        publicPath: '/embed-demo',
+      },
+    ],
     // Same origin as the page, so the session cookie is first-party and the
     // API needs no CORS for the portal.
     proxy: [
