@@ -61,6 +61,25 @@ export const apiKeys = pgTable(
   (table) => [index('api_key_business_idx').on(table.businessId)],
 );
 
+// The keys a business's website embeds use. Public by design (they ship in
+// website code), so the key is stored as is; each works only from the
+// business's allowed origins.
+export const publishableKeys = pgTable(
+  'publishable_key',
+  {
+    id: uuid().primaryKey(),
+    businessId: varchar({ length: 64 })
+      .notNull()
+      .references(() => businessAccounts.id),
+    key: varchar({ length: 64 }).notNull().unique(),
+    allowedOrigins: jsonb().$type<string[]>().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    lastUsedAt: timestamp({ withTimezone: true }),
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [index('publishable_key_business_idx').on(table.businessId)],
+);
+
 // What a business embeds on its site. It points at the number instead of
 // copying it, so the widget never shows a released number.
 export const sharedComponents = pgTable(
