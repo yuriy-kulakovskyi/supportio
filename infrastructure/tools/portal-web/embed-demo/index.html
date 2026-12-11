@@ -27,7 +27,8 @@
       A stand-in for a customer's site: plain HTML, its own styles, no portal
       code, and @supportio/embed loaded as an ES module. Open
       /embed-demo/?key=pk_live_…&id=cmp_… with a publishable key whose
-      allowed origins include this page's origin (http://localhost:3001).
+      allowed origins include this page's origin (http://localhost:3001, or
+      http://127.0.0.1:3001 when opened there).
     -->
     <main>
       <h1>Acme Plumbing</h1>
@@ -47,8 +48,15 @@
       if (params.get('key') && params.get('id')) {
         element.setAttribute('api-key', params.get('key'));
         element.setAttribute('component-id', params.get('id'));
-        // The dev API, through the portal's proxy; production needs none.
-        element.setAttribute('api-base', `${location.origin}/api`);
+        // The dev API through the portal's proxy, on the other local host
+        // name: browsers send no Origin on a same-origin GET, and a real
+        // site always calls the API from another origin, as this does.
+        const apiHost =
+          location.hostname === '127.0.0.1' ? 'localhost' : '127.0.0.1';
+        element.setAttribute(
+          'api-base',
+          `${location.protocol}//${apiHost}:${location.port}/api`,
+        );
       } else {
         document.getElementById('hint').hidden = false;
       }
