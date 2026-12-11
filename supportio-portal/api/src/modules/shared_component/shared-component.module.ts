@@ -5,6 +5,7 @@ import { db } from '@drizzle/index';
 import { ApiKeyModule } from '@modules/api_key/api-key.module';
 import { BusinessModule } from '@modules/business/business.module';
 import { PhoneNumberModule } from '@modules/phone_number/phone-number.module';
+import { PublishableKeyModule } from '@modules/publishable_key/publishable-key.module';
 import { SharedComponentService } from '@modules/shared_component/application/services/shared-component.service';
 import { CreateSharedComponentUseCase } from '@modules/shared_component/application/usecases/create-shared-component.usecase';
 import { GetSharedComponentUseCase } from '@modules/shared_component/application/usecases/get-shared-component.usecase';
@@ -21,8 +22,15 @@ import { SharedComponentRepository } from '@modules/shared_component/infrastruct
   // HttpModule and ApiKeyModule back the BusinessAuthGuard (session or API
   // key); PhoneNumberModule lets a component check that its number is the
   // business's and still rented; BusinessModule lets the public resolver
-  // check that the business is not suspended.
-  imports: [HttpModule, ApiKeyModule, PhoneNumberModule, BusinessModule],
+  // check that the business is not suspended; PublishableKeyModule checks the
+  // embed's key and website.
+  imports: [
+    HttpModule,
+    ApiKeyModule,
+    PhoneNumberModule,
+    BusinessModule,
+    PublishableKeyModule,
+  ],
   controllers: [SharedComponentController, PublicComponentController],
   providers: [
     {

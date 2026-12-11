@@ -9,6 +9,7 @@ import { Response } from 'express';
 import {
   ConflictError,
   DomainError,
+  ForbiddenError,
   NotFoundError,
   UnauthenticatedError,
 } from '@shared/errors/domain.error';
@@ -29,15 +30,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
           ? exception.status
           : exception instanceof UnauthenticatedError
             ? HttpStatus.UNAUTHORIZED
-            : exception instanceof NotFoundError
-              ? HttpStatus.NOT_FOUND
-              : exception instanceof ConflictError
-                ? HttpStatus.CONFLICT
-                : exception instanceof DomainError
-                  ? HttpStatus.BAD_REQUEST
-                  : exception instanceof UpstreamUnavailableError
-                    ? HttpStatus.BAD_GATEWAY
-                    : HttpStatus.INTERNAL_SERVER_ERROR;
+            : exception instanceof ForbiddenError
+              ? HttpStatus.FORBIDDEN
+              : exception instanceof NotFoundError
+                ? HttpStatus.NOT_FOUND
+                : exception instanceof ConflictError
+                  ? HttpStatus.CONFLICT
+                  : exception instanceof DomainError
+                    ? HttpStatus.BAD_REQUEST
+                    : exception instanceof UpstreamUnavailableError
+                      ? HttpStatus.BAD_GATEWAY
+                      : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const message =
       exception instanceof HttpException

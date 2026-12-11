@@ -17,3 +17,7 @@ export abstract class ConflictError extends DomainError {}
 // A domain error for a caller who is not (or no longer) signed in, surfaced as
 // 401 so the client knows to log in again.
 export abstract class UnauthenticatedError extends DomainError {}
+
+// A domain error for a caller who is known but not allowed to do this, e.g. a
+// key used from a website it was not issued for, surfaced as 403.
+export abstract class ForbiddenError extends DomainError {}
