@@ -1,10 +1,10 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
-@import "tailwindcss" source("../");
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import 'tailwindcss' source('../');
 
 /* The portal design's tokens (Supportio dashboard canvas). */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   --color-accent: #2563eb;
   --color-accent-hover: #1d4ed8;
@@ -41,4 +41,98 @@
 
 button {
   cursor: pointer;
+}
+
+.markdown-content :where(h1, h2, h3, h4) {
+  margin-block: 1.25rem 0.5rem;
+  color: var(--color-ink);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.markdown-content :where(h1) {
+  font-size: 1.25rem;
+}
+
+.markdown-content :where(h2) {
+  font-size: 1.125rem;
+}
+
+.markdown-content :where(h3, h4) {
+  font-size: 1rem;
+}
+
+.markdown-content :where(p + p) {
+  margin-top: 0.75rem;
+}
+
+.markdown-content :where(ul, ol) {
+  margin-block: 0.75rem;
+  padding-inline-start: 1.5rem;
+}
+
+.markdown-content :where(ul) {
+  list-style-type: disc;
+}
+
+.markdown-content :where(ol) {
+  list-style-type: decimal;
+}
+
+.markdown-content :where(li + li) {
+  margin-top: 0.25rem;
+}
+
+.markdown-content :where(li)::marker {
+  color: var(--color-accent);
+}
+
+.markdown-content :where(a) {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.markdown-content :where(blockquote) {
+  margin-block: 0.75rem;
+  border-inline-start: 3px solid var(--color-line-strong);
+  padding-inline-start: 1rem;
+  color: var(--color-muted);
+}
+
+.markdown-content :where(code) {
+  border-radius: 0.25rem;
+  background: var(--color-code);
+  padding: 0.125rem 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+
+.markdown-content :where(pre) {
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-code);
+  padding: 0.75rem 1rem;
+}
+
+.markdown-content :where(pre code) {
+  background: transparent;
+  padding: 0;
+}
+
+.markdown-content > :first-child {
+  margin-top: 0;
+}
+
+.markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+.call-summary-compact :where(h1, h2, h3, h4, p, ul, ol, blockquote, pre) {
+  margin-block: 0;
+}
+
+.call-summary-compact :where(ul, ol) {
+  padding-inline-start: 1.25rem;
 }

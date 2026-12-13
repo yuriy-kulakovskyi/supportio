@@ -11,6 +11,7 @@ import { DataGrid } from '@shared/ui/data-grid';
 import type { ColDef, ICellRendererParams } from '@shared/ui/data-grid';
 import { FIELD } from '@shared/ui/form';
 import { LoadMore } from '@shared/ui/load-more';
+import { MarkdownContent } from '@shared/ui/markdown-content';
 import {
   EmptyState,
   LoadState,
@@ -125,6 +126,16 @@ function CallList({
         flex: 2,
         minWidth: 240,
         cellClass: 'text-body',
+        cellRenderer: ({ data }: ICellRendererParams<CallSummary>) =>
+          data ? (
+            data.summary == null ? (
+              <span className="text-sm text-muted">No summary</span>
+            ) : (
+              <MarkdownContent className="call-summary-compact line-clamp-2 text-sm leading-5 text-body">
+                {data.summary}
+              </MarkdownContent>
+            )
+          ) : null,
         valueGetter: ({ data }) => data?.summary ?? 'No summary',
         tooltipValueGetter: ({ data }) => data?.summary ?? undefined,
       },

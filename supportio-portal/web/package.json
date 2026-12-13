@@ -45,6 +45,7 @@
     "ag-grid-community": "^37.0.0",
     "ag-grid-react": "^37.0.0",
     "axios": "^1.22.0",
+    "markdown-to-jsx": "^9.11.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "^7.18.7",

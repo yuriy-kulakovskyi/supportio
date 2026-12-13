@@ -5,6 +5,7 @@ import { getAgent } from '@shared/api/telephony-api';
 import { formatDateTime, formatDuration } from '@shared/lib/format';
 import { useAsync } from '@shared/lib/use-async';
 import { ArrowLeftIcon } from '@shared/ui/icons';
+import { MarkdownContent } from '@shared/ui/markdown-content';
 import { LoadState, PageHeader, Panel } from '@shared/ui/page';
 
 async function loadCall(callId: string) {
@@ -65,9 +66,15 @@ export function CallPage() {
             ))}
           </dl>
           <Panel title="Summary">
-            <p className="text-sm leading-6 text-body">
-              {detail.data.call.summary ?? 'No summary for this call.'}
-            </p>
+            {detail.data.call.summary == null ? (
+              <p className="text-sm leading-6 text-muted">
+                No summary for this call.
+              </p>
+            ) : (
+              <MarkdownContent className="call-summary text-sm leading-6 text-body">
+                {detail.data.call.summary}
+              </MarkdownContent>
+            )}
           </Panel>
           <Panel
             description={
