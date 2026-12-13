@@ -22,12 +22,15 @@ RUN --mount=type=cache,target=/pnpm/store \
 COPY infrastructure/tools/portal-web /app/infrastructure/tools/portal-web
 COPY supportio-portal/web/tsconfig.json ./
 COPY supportio-portal/web/src ./src
+COPY supportio-portal/web/favicon.svg ./favicon.svg
 # Baked into the bundle at build time, so one image per environment. Both are
 # public (they are in the login link anyway); dev mode sends Alt Auth's
 # redirect to the project's dev URL and must stay off in production.
 ARG ALT_AUTH_SOFTWARE_ALIAS=supportio
+ARG ALT_AUTH_LOGIN_URL=
 ARG ALT_AUTH_DEV_MODE=false
 ENV ALT_AUTH_SOFTWARE_ALIAS=${ALT_AUTH_SOFTWARE_ALIAS} \
+    ALT_AUTH_LOGIN_URL=${ALT_AUTH_LOGIN_URL} \
     ALT_AUTH_DEV_MODE=${ALT_AUTH_DEV_MODE}
 RUN pnpm build
 

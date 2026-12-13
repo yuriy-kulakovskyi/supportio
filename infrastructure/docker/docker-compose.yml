@@ -179,6 +179,7 @@ services:
       dockerfile: infrastructure/docker/portal-web.Dockerfile
       args:
         ALT_AUTH_SOFTWARE_ALIAS: supportio
+        ALT_AUTH_LOGIN_URL: "https://login.alternativeauth.com?app=supportio"
         # Locally, Alt Auth must redirect to the dev URL (localhost:3001).
         ALT_AUTH_DEV_MODE: "true"
     image: supportio-portal-web:local

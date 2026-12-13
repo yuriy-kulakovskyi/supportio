@@ -7,6 +7,7 @@
 !supportio-portal/web/pnpm-lock.yaml
 !supportio-portal/web/tsconfig.json
 !supportio-portal/web/src
+!supportio-portal/web/favicon.svg
 infrastructure/tools/portal-web/embed-demo
 supportio-portal/web/src/**/*.test.ts
 supportio-portal/web/src/**/*.test.tsx

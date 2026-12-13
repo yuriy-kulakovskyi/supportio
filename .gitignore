@@ -36,3 +36,6 @@ htmlcov/
 # Node and Turborepo
 node_modules/
 .turbo/
+
+# Diagrams
+architecture-diagrams/
