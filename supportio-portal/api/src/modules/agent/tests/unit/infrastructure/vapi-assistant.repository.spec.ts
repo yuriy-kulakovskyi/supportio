@@ -54,6 +54,27 @@ const SETTINGS = {
   transcriber: { provider: 'deepgram', model: 'nova-2', language: 'uk' },
   maxDurationSeconds: 300,
   serverMessages: ['tool-calls', 'end-of-call-report'],
+  analysisPlan: {
+    minMessagesThreshold: 2,
+    summaryPrompt:
+      "Summarize the call in 2-3 concise bullet points covering the caller's issue and resolution. Return ONLY the results, don't respond like to a human, you are displaying the results to the portal for users to see the call summary",
+    structuredDataPrompt:
+      "Extract the caller's intent and urgency level from the transcript.",
+    structuredDataSchema: {
+      type: 'object',
+      properties: {
+        intent: { type: 'string' },
+        urgency: {
+          type: 'string',
+          enum: ['low', 'medium', 'high'],
+        },
+      },
+      required: ['intent', 'urgency'],
+    },
+    successEvaluationPrompt:
+      "Did the assistant accurately address the caller's main request?",
+    successEvaluationRubric: 'PassFail',
+  },
 };
 
 describe('VapiAssistantRepository', () => {
